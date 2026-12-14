@@ -1,20 +1,24 @@
 <p align="center"><img src="docs/images/icon.png" width="92" alt="Petal launcher icon"></p>
 
-# Petal 2.4 preview
+# Petal · Live wallpapers for Android
 
-**Turn an open Kustom preset into an Android wallpaper with a live clock.** Use the included Rose Paper theme, or open a preset of your own. Petal works offline, without an account, ads or a subscription.
+**Turn a Kustom preset into a wallpaper with a live clock.** Try Rose Paper, the included pink rose design, or import your own artwork. Change text, time formats and battery indicators in Formula Lab. Petal saves edits separately, so the file you imported stays intact.
 
-**[Download Petal 2.4 preview APK](https://raw.githubusercontent.com/ekkaaditya25-max/Petal/main/downloads/Petal-2.4.apk)** · [SHA-256](downloads/Petal-2.4.apk.sha256) · [Installation and verification](downloads/README.md) · [All releases](https://github.com/ekkaaditya25-max/Petal/releases)
+**[Download Petal 2.4 preview APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4.apk)** · [Complete pack](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Pack.zip) · [Source code](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Source.zip) · [Release notes](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.4.0-preview.1)
 
-See the [five-format compatibility report](docs/kustom-compatibility.md), [example presets](examples/) and [optional phone controls](docs/system-controls.md). This preview has passed simulated Android tests. Real-device testing is pending.
+**[Hinglish guide](docs/hinglish.md)** · [Screenshots](docs/screens.md) · [How Petal works](docs/blueprint.md) · [Privacy](PRIVACY.md) · [Support](https://github.com/ekkaaditya25-max/Petal/issues)
 
-Stable release · **[Download Petal 2.2 APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2.apk)** · [Shareable ZIP with notices](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Share.zip) · [Release notes](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.2.0)
+| App details | Petal 2.4 preview |
+|---|---|
+| Platform | Android 9 or newer · 3.5 MiB APK · `app.petal.wall` · version code 6 |
+| Price | Free, with no ads, account or subscription |
+| Privacy | Works offline. No Internet or overlay permission. Local diagnostics are optional and off by default. |
+| Lock screen | Still artwork or live wallpaper. Android handles authentication, system clock, date and shortcuts. |
+| Optional access | Camera permission for the torch. Shizuku or desktop ADB for [three phone settings](docs/system-controls.md). Normal wallpaper use needs neither. |
+| Testing | 35 Android simulation tests and 6 desktop helper tests passed. Hardware checks are pending. |
+| Licence | [Free use and unchanged sharing with notices](LICENSE). [Get written permission](PERMISSIONS.md) before modifying the app itself. |
 
-[Setup in Hinglish](docs/hinglish.md) · [Screenshots and controls](docs/screens.md) · [App blueprint](docs/blueprint.md) · [Privacy](PRIVACY.md) · [Licence](LICENSE)
-
-Android 9+ · Petal 2.4 preview · `app.petal.wall`
-
-**Free for everyone to use.** Customise themes inside Petal freely. [Ask the maintainer in writing](PERMISSIONS.md) before modifying the app itself.
+Prefer the stable build? [Download Petal 2.2](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2.apk) · [2.2 release notes](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.2.0)
 
 <p align="center">
   <img src="docs/images/petal.png" width="215" alt="Petal preview with the first-lock clock enabled">
@@ -30,7 +34,7 @@ Android 9+ · Petal 2.4 preview · `app.petal.wall`
 
 Anyone can install and use Petal for free on a compatible Android phone. The signed APK is included so you can start without Android Studio or the KLCK app.
 
-1. **Download.** Save [Petal-2.4.apk](https://raw.githubusercontent.com/ekkaaditya25-max/Petal/main/downloads/Petal-2.4.apk) and [verify the file and signer](SECURITY.md). The stable Petal 2.2 release remains available above.
+1. **Download.** Save [Petal-2.4.apk](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4.apk) and [verify the file and signer](SECURITY.md). The [complete pack](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Pack.zip) also includes the examples, source code and notices.
 2. **Install.** Open the APK on your phone and follow Android’s installer prompts. The signing certificate matches the original Petal 2.2 release.
 3. **Pick a theme.** Try **Rose Paper V2** or tap **Import preset** to import a trusted, unlocked theme. Tap the picture to inspect the preview.
 4. **Apply.** Choose **Live theme → Apply live theme**. In Android's picker choose **Lock screen** if offered. **Home + Lock** changes both wallpapers. **Still image → Apply to lock screen** applies static artwork to Lock only.
@@ -38,9 +42,9 @@ Anyone can install and use Petal for free on a compatible Android phone. The sig
 
 ## New in 2.4
 
-A skippable welcome guide covers preview and application. Open the information button or **Privacy, terms & support** for the offline legal reader. Find the [privacy policy](PRIVACY.md), [terms of use](TERMS.md), [data safety summary](DATA_SAFETY.md), [licence](LICENSE), and the individual font and library notices in the app. A [single HTML page](docs/privacy.html) includes the same documents.
+A skippable welcome guide covers preview and application. Open the information button or **Privacy, terms & support** for the offline legal reader. Find the [privacy policy](PRIVACY.md), [terms of use](TERMS.md), [data safety summary](DATA_SAFETY.md), [licence](LICENSE), and the individual font and library notices in the app. A [downloadable HTML page](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Privacy-and-Licences.html) includes the same documents.
 
-**Data controls** lets you remove unused imports and their edits while protecting the current selection, pending preview and active wallpapers. Optional aggregate counters start off, remain on the phone and are erased when disabled. **Support on GitHub** asks before opening the public issues page and attaches no data. See the [launch review](docs/launch-checklist.md).
+Open **Data controls** to remove unused imports and their edits while protecting the current selection, pending preview and active wallpapers. If you enable local diagnostics, counts stay on your phone. Turning diagnostics off erases the counts. **Support on GitHub** asks before opening the public issues page and attaches no data. See the [launch review](docs/launch-checklist.md).
 
 <p align="center">
   <img src="docs/images/welcome24.png" width="200" alt="First run guide">
@@ -48,9 +52,21 @@ A skippable welcome guide covers preview and application. Open the information b
   <img src="docs/images/data24.png" width="200" alt="Optional local counts enabled for demonstration">
 </p>
 
-## Import and appearance tools
+## Which themes can I use?
 
-- Import one unlocked KLCK, KLWP, KWGT, KOMP or KWCH export. Check the SHA-256 in the information panel for new imports. Tap the preview and then **Source** to see the embedded thumbnail when available.
+| Open export | What appears in Petal | Try it |
+|---|---|---|
+| KLCK | Lock wallpaper with a choice of theme or phone clock | [Rose Paper V2](app/src/main/assets/rose.klck) |
+| KLWP | Single-page wallpaper with supported live elements | [Dusk](examples/Dusk.klwp) |
+| KWGT | Resizable design on a wallpaper | [Sorbet](examples/Sorbet.kwgt) |
+| KOMP | Standalone component on a wallpaper | [Orbit](examples/Orbit.komp) |
+| KWCH | Round watch design on a phone wallpaper | [Night](examples/Night.kwch) |
+
+Widget and watch designs stay on the phone wallpaper. Petal does not install launcher widgets or Wear OS faces. Check [compatibility and limitations](docs/kustom-compatibility.md) before applying a complex theme.
+
+### Import and appearance tools
+
+- Import one unlocked KLCK, KLWP, KWGT, KOMP or KWCH export. For new imports, find the SHA-256 under **Info → Clock, shortcuts & preset details**. Tap the preview and then **Source** to see the embedded thumbnail when available.
 - Try Dusk, Sorbet, Orbit or Night. **Layout** controls the size, position and backdrop for a widget, component or circular watch design on a phone wallpaper.
 - **System** offers optional battery percentage, clock seconds and animation duration via Shizuku. The [computer ADB tool](tools/petal-adb.py) works independently. Restore with the method used to change a setting.
 
@@ -74,7 +90,7 @@ A skippable welcome guide covers preview and application. Open the information b
 - **Swipe session** lets you choose Auto, up, down, left or right. Set Camera, Home, Torch and swipe feedback independently. **Try gesture** runs a demo.
 - **The original preset stays intact.** Layer positions, fonts and artwork come from the preset. Petal 2.4 has no drag-and-drop layout editor or preset exporter.
 
-[See all screens and controls](docs/screens.md) · [Illustrated guide in Hinglish (PDF)](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Blueprint.pdf) · [Formula reference](FORMULAS.md)
+[See all screens and controls](docs/screens.md) · [Illustrated 2.2 guide in Hinglish (PDF)](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Blueprint.pdf) · [Formula reference](FORMULAS.md)
 
 ## Why Petal exists
 
@@ -114,7 +130,7 @@ Read the [app blueprint](docs/blueprint.md) for the source map, design decisions
 
 Petal reads five open formats with preset.json or komponent.json, including a trailing .zip extension. It supports common text, images, shapes, groups, anchors, selected functions and gestures. Protected presets, online feeds, private notification data and arbitrary theme actions are unsupported. Some effects and calendars may render differently. The unavailable AQI value in Rose is shown as a dash.
 
-The Android API 36 simulation suite passed 35 tests, including first-frame rendering, time changes, wallpaper selection, gesture cancellation and shortcut behavior. Hardware and vendor-specific lock screens still need physical testing. See the [verification record](VERIFICATION.md).
+The Android API 36 tests cover first-frame rendering, time changes, wallpaper selection, gestures, shortcut behavior, private data controls and the offline legal reader. See the [verification record](VERIFICATION.md) and [release checksums](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/SHA256SUMS).
 
 ## Privacy and permissions
 
@@ -124,6 +140,6 @@ The APK has no Internet permission. Themes and edits stay on the device. Petal r
 
 Anyone may download, install and use the original app free of charge under the [Petal licence](LICENSE). You can share the original release unchanged with its notices. The source is available for inspection, building and testing. **Get prior written permission from [@ekkaaditya25-max](https://github.com/ekkaaditya25-max) before modifying Petal**, even for private use. [How to request permission](PERMISSIONS.md).
 
-The bundled Inter and Noto Sans SC fonts keep their [SIL Open Font License terms](THIRD_PARTY_NOTICES.md). Imported themes remain subject to their owners’ terms.
+Inter and Noto Sans SC are covered by the SIL Open Font License. The Shizuku API library uses the MIT licence. See [third-party notices](THIRD_PARTY_NOTICES.md). Imported themes remain subject to their owners’ terms.
 
 Petal is independent of Kustom Industries and Nothing.

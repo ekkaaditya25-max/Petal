@@ -1,6 +1,6 @@
 # Inside Petal 2.4 preview
 
-[2.4 preview APK](https://raw.githubusercontent.com/ekkaaditya25-max/Petal/main/downloads/Petal-2.4.apk) · [Stable 2.2 APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2.apk) · [Setup in Hinglish](hinglish.md) · [Project blueprint](blueprint.md) · [Illustrated PDF](Petal-blueprint.pdf)
+[2.4 preview APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4.apk) · [Stable 2.2 APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2.apk) · [Setup in Hinglish](hinglish.md) · [Project blueprint](blueprint.md) · [Illustrated 2.2 PDF](Petal-blueprint.pdf)
 
 <img src="images/icon.png" width="84" alt="Four pale petals on a plum launcher icon">
 

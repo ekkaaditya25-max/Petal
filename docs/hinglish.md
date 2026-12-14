@@ -1,6 +1,12 @@
 # Petal kaise use karein
 
-**[Petal 2.4 preview download karein](https://raw.githubusercontent.com/ekkaaditya25-max/Petal/main/downloads/Petal-2.4.apk)** · [Checksum](../downloads/Petal-2.4.apk.sha256) · [Release list](https://github.com/ekkaaditya25-max/Petal/releases)
+**[Petal 2.4 preview download karein](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4.apk)** · [Checksum](../downloads/Petal-2.4.apk.sha256) · [Release list](https://github.com/ekkaaditya25-max/Petal/releases)
+
+[Poora 2.4 pack](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Pack.zip) · [Source code](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Source.zip) · [Privacy aur licences](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Privacy-and-Licences.html)
+
+**Petal kya karta hai?** Petal ek offline Android app hai. Apne phone ke lock screen par Rose Paper ya apna preset laga sakte hain. Formula Lab se ghadi ka format aur text badal sakte hain. Original file waise hi rehti hai. App bina account, ads aur subscription ke chalta hai.
+
+**Kaunsa download chunein?** Sirf install karna hai toh upar 3.5 MiB ka APK chunein. Examples, source, licence aur computer ke liye ADB tool bhi chahiye toh poora pack lein. Wallpaper ke liye Shizuku ya ADB ki zaroorat nahi hai. Preview ki testing simulated Android 16 par hui hai. Asli device par first wake aur system date ka result alag ho sakta hai.
 
 Stable version · **[Petal 2.2 APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2.apk)** · [Share karne ke liye ZIP](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Share.zip) · [Illustrated PDF](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Blueprint.pdf) · [First-lock guide](first-lock-hinglish.pdf) · [App ka blueprint](blueprint.md)
 

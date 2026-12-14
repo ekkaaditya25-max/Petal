@@ -2,7 +2,9 @@
 
 ## Petal 2.4 preview
 
-**[Download signed APK](https://raw.githubusercontent.com/ekkaaditya25-max/Petal/main/downloads/Petal-2.4.apk)** · [Repository copy](Petal-2.4.apk) · [SHA-256](Petal-2.4.apk.sha256) · [Verification](../VERIFICATION.md) · [Guide in Hinglish](../docs/hinglish.md)
+**[Download signed APK](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4.apk)** · [Repository copy](Petal-2.4.apk) · [SHA-256](Petal-2.4.apk.sha256) · [Verification](../VERIFICATION.md) · [Guide in Hinglish](../docs/hinglish.md)
+
+[Complete pack](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Pack.zip) · [Source only](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/Petal-2.4-Source.zip) · [All nine files](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.4.0-preview.1) · [Release checksums](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.4.0-preview.1/SHA256SUMS)
 
 Android 9 or later · 3.5 MiB · app.petal.wall · version code 6
 
