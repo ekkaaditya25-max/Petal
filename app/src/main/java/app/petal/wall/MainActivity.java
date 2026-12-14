@@ -30,7 +30,11 @@ public final class MainActivity extends Activity {
   TextView lab, custom;
   Switch shade, firstSwitch;
   boolean chooseClock, band;
+  Diagnostics diagnostics;
+  HelpCenter center;
   Workbench options;
+  SystemControls controls;
+  TextView system, sourceButton;
   boolean homeView;
   ArtworkView art, zoom;
   Dialog viewer;
@@ -157,8 +161,16 @@ public final class MainActivity extends Activity {
       waiting = saved.getBoolean("waiting");
       usingLive = saved.getBoolean("live");
     }
+    diagnostics = new Diagnostics(this);
+    if (saved == null) diagnostics.record(Diagnostics.Event.START);
+    SharedPreferences shelf = Scene.state(this);
+    boolean welcome = !shelf.contains("selected") && !shelf.getBoolean("introduced", false);
     buildUI();
     open(null, Scene.selected(this), false);
+    if (welcome && saved == null) {
+      center = new HelpCenter(this, true);
+      shelf.edit().putBoolean("introduced", true).apply();
+    }
   }
 
   @Override
@@ -204,12 +216,16 @@ public final class MainActivity extends Activity {
     word.setCompoundDrawablePadding(dp(7));
     word.setCompoundDrawables(new Glyph("flower", ACCENT, dp(33)), null, null, null);
     header.addView(word, weight(MATCH));
+    system = text("System", 14, ACCENT, true);
+    button(system, TINT, ACCENT, 22, 0, null, 0, false);
+    system.setOnClickListener(v -> controls = new SystemControls(this));
+    header.addView(system, size(dp(90), dp(46)));
     help = text("", 16, ACCENT, true);
     button(help, 0x00ffffff, ACCENT, 24, 0, "info", 24, false);
     help.setCompoundDrawablePadding(0);
     help.setPadding(dp(12), 0, 0, 0);
-    help.setContentDescription("How Petal works");
-    help.setOnClickListener(v -> explain());
+    help.setContentDescription("Help, privacy and licences");
+    help.setOnClickListener(v -> center = new HelpCenter(this, false));
     header.addView(help, size(dp(48), dp(48)));
     add(header, dp(54), 0);
     FrameLayout panel = new FrameLayout(this);
@@ -232,7 +248,7 @@ public final class MainActivity extends Activity {
     title.setSingleLine();
     title.setEllipsize(TextUtils.TruncateAt.END);
     names.addView(title, size(MATCH, WRAP));
-    sub = text("KLCK wallpaper", 13, DIM, false);
+    sub = text("Kustom preset", 13, DIM, false);
     sub.setSingleLine();
     sub.setEllipsize(TextUtils.TruncateAt.END);
     LinearLayout.LayoutParams subtitle = size(MATCH, WRAP);
@@ -240,13 +256,17 @@ public final class MainActivity extends Activity {
     names.addView(sub, subtitle);
     names.setPadding(0, 0, dp(8), 0);
     meta.addView(names, weight(WRAP));
-    choose = text("Select .klck", 14, ACCENT, true);
+    choose = text("Import preset", 14, ACCENT, true);
     button(choose, 0xfffdfbf9, ACCENT, 26, 0xffd6cbd8, "folder", 18, false);
     choose.setPadding(dp(15), 0, dp(15), 0);
     choose.setOnClickListener(v -> selectFile());
     meta.addView(choose, size(WRAP, dp(48)));
     meta.setMinimumHeight(dp(54));
     add(meta, WRAP, 18);
+    TextView formats = text("KLCK  ·  KLWP  ·  KWGT  ·  KOMP  ·  KWCH", 12, DIM, false);
+    formats.setGravity(Gravity.CENTER);
+    formats.setLetterSpacing(.025f);
+    add(formats, WRAP, 9);
     choice = row();
     choice.setBackground(round(0xffeee9ee, 26, 0));
     choice.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -258,7 +278,7 @@ public final class MainActivity extends Activity {
     live.setOnClickListener(v -> mode(true));
     choice.addView(lock, weight(MATCH));
     choice.addView(live, weight(MATCH));
-    add(choice, dp(54), 16);
+    add(choice, dp(54), 9);
     firstSwitch = new Switch(this);
     firstSwitch.setText("Theme clock on first lock");
     styleSwitch(firstSwitch);
@@ -324,8 +344,13 @@ public final class MainActivity extends Activity {
     custom.setOnClickListener(
         v -> {
           options = new Workbench(this);
-          options.session();
+          if (scene.kind.compact()) options.layout();
+          else options.session();
         });
+    TextView legal = text("Privacy, terms & support", 14, ACCENT, true);
+    button(legal, 0, ACCENT, 22, 0, null, 0, false);
+    legal.setOnClickListener(v -> center = new HelpCenter(this, false));
+    add(legal, dp(48), 6);
     setContentView(scroll);
     update();
   }
@@ -375,13 +400,23 @@ public final class MainActivity extends Activity {
     progress.setVisibility(busy ? View.VISIBLE : View.GONE);
     choose.setEnabled(!busy && !waiting);
     choose.setAlpha(busy ? .55f : 1);
+    system.setEnabled(!busy && !waiting);
     lab.setEnabled(!busy && ready && !waiting);
     custom.setEnabled(!busy && ready && !waiting);
-    lock.setEnabled(!busy && ready);
-    live.setEnabled(!busy && ready);
+    lock.setEnabled(!busy && ready && still != null);
+    lock.setAlpha(still != null ? 1f : .45f);
+    live.setEnabled(!busy && ready && trimmed != null);
+    live.setAlpha(trimmed != null ? 1f : .45f);
     shade.setEnabled(!busy && !waiting);
     firstSwitch.setEnabled(!busy && !waiting);
-    firstSwitch.setVisibility(ready && usingLive && firstFrame != null ? View.VISIBLE : View.GONE);
+    boolean compact = ready && scene.kind.compact();
+    boolean keepPreset = ready && scene.kind != PresetKind.KLCK;
+    custom.setText(compact ? "Layout" : "Swipe session");
+    firstSwitch.setText(keepPreset ? "Keep preset clock and date" : "Theme clock on first lock");
+    firstSwitch.setVisibility(
+        ready && usingLive && firstFrame != null && (!keepPreset || (themeHasClock && !plainLock))
+            ? View.VISIBLE
+            : View.GONE);
     firstSwitch.setChecked(chooseClock);
     shade.setText(first() ? "Shade behind system row" : "Shade behind white clock");
     button(lock, !usingLive ? Color.WHITE : 0, !usingLive ? ACCENT : DIM, 24, 0, "lock", 17, false);
@@ -392,7 +427,8 @@ public final class MainActivity extends Activity {
     shade.setChecked(tinted());
     if (ready) {
       title.setText(scene.title);
-      sub.setText((Scene.BUILTIN.equals(scene.id) ? "Included" : "Imported") + "  ·  KLCK preset");
+      sub.setText(
+          (Scene.BUILTIN.equals(scene.id) ? "Included" : "Imported") + "  ·  " + scene.kind.name());
     }
     Bitmap b = current();
     art.show(b, !first(), tinted());
@@ -414,7 +450,7 @@ public final class MainActivity extends Activity {
         20,
         true);
     apply.setAlpha(enabled ? 1 : .55f);
-    String message = "Choose a .klck file to preview it here.";
+    String message = "Import a Kustom preset to preview it here.";
     if (ready) {
       if (!usingLive)
         message =
@@ -422,6 +458,10 @@ public final class MainActivity extends Activity {
                 ? "No static art. Try Live theme or Swipe session."
                 : "One phone clock over still artwork. Tap for lock screen help.";
       else if (b == null) message = "No live artwork. Try Swipe session.";
+      else if (first() && compact)
+        message = "Fitted to your wallpaper. Use Layout to change size, position and background.";
+      else if (first() && keepPreset)
+        message = "Live preset on one page. Android may add its own clock and date.";
       else if (first())
         message =
             "Theme dates hidden. Hide the phone clock in Settings. Android may still show its"
@@ -434,7 +474,7 @@ public final class MainActivity extends Activity {
         message = "Lock screen uses the phone clock. Tap the preview to compare Home.";
       else message = "Live artwork with your phone clock. Tap for details.";
       if (!Scene.BUILTIN.equals(scene.id) && !scene.notes.isEmpty())
-        sub.setText("Imported  ·  Partial support");
+        sub.setText(scene.kind.name() + "  ·  Partial support");
     }
     if (stateMessage != null && !busy) message = stateMessage;
     detail.setText(message);
@@ -444,11 +484,13 @@ public final class MainActivity extends Activity {
   void selectFile() {
     Intent pick =
         new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .setType("*/*")
             .addCategory(Intent.CATEGORY_OPENABLE);
     try {
       startActivityForResult(pick, PICK);
     } catch (ActivityNotFoundException e) {
+      diagnostics.record(Diagnostics.Event.PICKER_ERROR);
       error("Android’s file picker is unavailable.");
     }
   }
@@ -461,6 +503,7 @@ public final class MainActivity extends Activity {
       return;
     }
     if (code == CHOOSE) {
+      if (waiting && result == RESULT_OK) diagnostics.record(Diagnostics.Event.LIVE);
       waiting = false;
       String pending = Scene.state(this).getString("pending", null);
       if (result == RESULT_OK && pending != null) Scene.commitLive(this, pending, 0);
@@ -488,12 +531,18 @@ public final class MainActivity extends Activity {
             if (uri == null) s = Scene.load(this, id);
             else
               try (InputStream in = getContentResolver().openInputStream(uri)) {
-                s = Scene.add(this, in);
+                s = Scene.add(this, in, PresetKind.fromDocument(this, uri));
               }
             int w = 640, h = Math.min(2400, Math.round((float) w * screenH / screenW));
             Renderer a = Renderer.frame(this, s, w, h, false),
                 l = Renderer.frame(this, s, w, h, true);
             boolean has = l.hasClock;
+            if (a.drawn == 0 && l.drawn == 0 && s.kind.compact())
+              throw new IOException(
+                  "No supported visible layers. This "
+                      + s.kind.name()
+                      + " may rely on protected components or unavailable data. Your wallpaper is"
+                      + " unchanged.");
             if (a.drawn == 0
                 && l.drawn == 0
                 && Renderer.create(this, s, w, h, true, false, new Motion(s, "AUTO")).drawn == 0)
@@ -504,15 +553,21 @@ public final class MainActivity extends Activity {
             Renderer nativeClock = Renderer.frame(this, s, w, h, true, true);
             Bitmap hidden =
                 nativeClock.drawn == 0 && liveFrame == null ? null : nativeClock.bitmap(w, h);
-            Renderer clock = l.hasTime || l.k.rose ? Renderer.first(this, s, w, h, null) : null;
+            boolean keep = s.kind != PresetKind.KLCK;
+            Renderer clock =
+                !keep && (l.hasTime || l.k.rose) ? Renderer.first(this, s, w, h, null) : null;
             Bitmap timeOnly =
-                clock != null && clock.drawn > 0 && (clock.hasTime || l.k.rose)
-                    ? clock.bitmap(w, h)
-                    : null;
+                keep
+                    ? liveFrame
+                    : clock != null && clock.drawn > 0 && (clock.hasTime || l.k.rose)
+                        ? clock.bitmap(w, h)
+                        : null;
             SharedPreferences prefs = Scene.state(this);
             boolean shadeChoice = prefs.getBoolean("boost_" + s.id, l.k.rose);
             boolean firstChoice =
-                timeOnly != null && prefs.getBoolean("firstClock_" + s.id, l.k.rose);
+                timeOnly != null
+                    && ((keep && (nativeClock.drawn == 0 || !has))
+                        || prefs.getBoolean("firstClock_" + s.id, keep || l.k.rose));
             boolean useBand = prefs.getBoolean("firstBand_" + s.id, false);
             boolean liveTab = prefs.getBoolean("liveTab_" + s.id, firstChoice);
             if (isGone()) return;
@@ -520,6 +575,7 @@ public final class MainActivity extends Activity {
             ui.post(
                 () -> {
                   if (isGone()) return;
+                  if (uri != null) diagnostics.record(Diagnostics.Event.IMPORT);
                   scene = s;
                   still = stillFrame;
                   animated = liveFrame;
@@ -541,13 +597,15 @@ public final class MainActivity extends Activity {
                 () -> {
                   if (isGone()) return;
                   busy = false;
+                  if (uri != null) diagnostics.record(Diagnostics.Event.READ_ERROR);
                   if (scene == null && id != null && !Scene.BUILTIN.equals(id))
                     open(null, Scene.BUILTIN, true);
                   else
                     error(
                         e instanceof IOException
                             ? e.getMessage()
-                            : "Could not read this theme. Choose a smaller, unlocked KLCK export.");
+                            : "Could not read this theme. Choose a smaller, unlocked Kustom"
+                                + " export.");
                 });
           }
         });
@@ -569,6 +627,7 @@ public final class MainActivity extends Activity {
       } catch (Exception e) {
         Scene.state(this).edit().remove("pending").apply();
         waiting = false;
+        diagnostics.record(Diagnostics.Event.PICKER_ERROR);
         error("This phone has no live wallpaper picker. Try Still image.");
       }
       return;
@@ -593,6 +652,7 @@ public final class MainActivity extends Activity {
                 () -> {
                   if (!isGone()) {
                     busy = false;
+                    diagnostics.record(Diagnostics.Event.STILL);
                     stateMessage =
                         "Applied to Lock only. Turn off KLCK Lock Screen if you see a second"
                             + " swipe.";
@@ -604,6 +664,7 @@ public final class MainActivity extends Activity {
                 () -> {
                   if (!isGone()) {
                     busy = false;
+                    diagnostics.record(Diagnostics.Event.APPLY_ERROR);
                     error(
                         "Android could not set the lock wallpaper. Check whether this device allows"
                             + " wallpaper changes.");
@@ -664,10 +725,10 @@ public final class MainActivity extends Activity {
           note.setText(
               first()
                   ? "Live wallpaper only. Your phone can add its own status bar, date and"
-                        + " fingerprint prompt."
+                      + " fingerprint prompt."
                   : homeView
                       ? "Home only. If both screens share one wallpaper, the Lock layout stays on"
-                            + " both."
+                          + " both."
                       : "Sample phone clock. Android chooses its style, buttons and position.");
           refreshZoom();
         };
@@ -688,6 +749,46 @@ public final class MainActivity extends Activity {
           });
     }
     chooseView.run();
+    if (scene.thumbnail() != null) {
+      sourceButton = text("Source", 14, Color.WHITE, true);
+      button(sourceButton, 0, Color.WHITE, 24, 0, null, 0, false);
+      sourceButton.setContentDescription("View original preset thumbnail");
+      controls.addView(sourceButton, weight(dp(48)));
+      final Dialog target = viewer;
+      final Scene currentScene = scene;
+      final TextView trigger = sourceButton;
+      trigger.setOnClickListener(
+          v -> {
+            trigger.setEnabled(false);
+            worker.submit(
+                () -> {
+                  Bitmap still = currentScene.reference();
+                  ui.post(
+                      () -> {
+                        if (isGone() || viewer != target || !target.isShowing()) return;
+                        trigger.setEnabled(true);
+                        if (still == null) {
+                          Toast.makeText(this, "No readable thumbnail.", Toast.LENGTH_SHORT).show();
+                          return;
+                        }
+                        ImageView image = new ImageView(this);
+                        image.setAdjustViewBounds(true);
+                        image.setMaxHeight(
+                            (int) (getResources().getDisplayMetrics().heightPixels * .55f));
+                        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        image.setImageBitmap(still);
+                        image.setContentDescription("Static image embedded in the imported file");
+                        new AlertDialog.Builder(this)
+                            .setTitle("Original thumbnail")
+                            .setMessage(
+                                "A still image saved by the author. The live preview may differ.")
+                            .setView(image)
+                            .setPositiveButton("Back to Petal", null)
+                            .show();
+                      });
+                });
+          });
+    }
     button(close, 0, Color.WHITE, 24, 0, null, 0, false);
     close.setOnClickListener(v -> viewer.dismiss());
     controls.addView(close, weight(dp(48)));
@@ -695,6 +796,7 @@ public final class MainActivity extends Activity {
     viewer.setContentView(body);
     viewer.setOnDismissListener(
         v -> {
+          sourceButton = null;
           zoom = null;
           homeView = false;
           viewer = null;
@@ -731,13 +833,17 @@ public final class MainActivity extends Activity {
             ? ""
             : "\n\nUnavailable or simplified in this file\n" + TextUtils.join(" · ", scene.notes);
     String msg =
-        "First unlock\n"
+        "Kustom presets\n"
+            + "Import one unlocked KLCK, KLWP, KWGT, KOMP or KWCH file. The .zip suffix is"
+            + " supported. Widgets, components and watch faces become wallpaper designs. Use Layout"
+            + " to fit them. Formula Lab lists missing features.\n\n"
+            + "First unlock\n"
             + "For one swipe, turn off Lock Screen in KLCK if it is active. Apply in Petal and use"
             + " your phone’s usual unlock. Swipe session is optional.\n\n"
             + "Theme clock on first lock\n"
-            + "In Live theme, keep this on to show the theme time without its date. Hide the large"
-            + " phone clock in system settings first. The small Android time and date may remain."
-            + " Petal cannot change them.\n\n"
+            + "For KLCK this shows time without the theme date. Other formats keep both. Hide the"
+            + " large phone clock in system settings first. The small Android time and date may"
+            + " remain. Petal cannot change them.\n\n"
             + "Choose Lock screen or Home + Lock in Android. Home + Lock changes both screens. No"
             + " Swipe session is needed.\n\n"
             + "Phone clock\n"
@@ -747,7 +853,12 @@ public final class MainActivity extends Activity {
             + "Petal’s switches affect Swipe session only. To edit system shortcuts, look in your"
             + " phone’s lock screen customisation and choose None for each side if available.\n\n"
             + "Open presets only. Text in pictures and custom layouts may still overlap. Tap the"
-            + " picture for a larger preview."
+            + " picture for a larger preview.\n\n"
+            + "Read-only import\n"
+            + "Petal saves edits separately. Your source file stays unchanged."
+            + (scene == null || scene.sourceHash.isEmpty()
+                ? ""
+                : "\n\nSource SHA-256\n" + scene.sourceHash)
             + missing;
     AlertDialog.Builder b =
         new AlertDialog.Builder(this)
@@ -817,6 +928,8 @@ public final class MainActivity extends Activity {
 
   @Override
   protected void onDestroy() {
+    if (center != null) center.dialog.dismiss();
+    if (controls != null) controls.close();
     if (viewer != null) viewer.dismiss();
     if (options != null && options.dialog != null) options.dialog.dismiss();
     ui.removeCallbacksAndMessages(null);

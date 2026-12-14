@@ -17,10 +17,11 @@ final class Renderer {
   final boolean live, phoneClock;
   final int height;
   final ArrayList<Layer> roots = new ArrayList<>();
-  int background, drawn;
+  int background, drawn, face;
   Bitmap paper;
   boolean hasClock, hasTime;
   Motion motion;
+  final WidgetFit fit;
 
   static Renderer frame(Context c, Scene scene, int w, int h, boolean live) {
     return frame(c, scene, w, h, live, false);
@@ -116,14 +117,18 @@ final class Renderer {
     this.motion = motion;
     this.phoneClock = phoneClock;
     this.scene = scene;
+    fit = scene.kind.compact() ? new WidgetFit(scene) : null;
+    noDates = noDates && scene.kind == PresetKind.KLCK;
     height = h;
     this.live = live;
-    k = new Kode(scene, h, battery, charging, h24, now);
+    k = new Kode(scene, scene.kind == PresetKind.KWCH ? W : h, battery, charging, h24, now);
     k.interactive = motion != null;
     k.noDates = noDates;
     k.systemClock = phoneClock || !live;
     JSONObject o = scene.root;
     background = color(k.get(o, "background_color", "#FF000000"), Color.BLACK);
+    face = background;
+    if (fit != null) background = WidgetFit.COLOR[fit.backdrop];
     String bg = k.get(o, "background_bitmap", "");
     if (bg.isEmpty()) bg = k.get(o, "background_image", "");
     if (!bg.isEmpty() && !k.get(o, "background_type", "BITMAP").equals("SOLID"))
@@ -150,6 +155,19 @@ final class Renderer {
       Layer child = new Layer(item);
       if (child.visible) roots.add(child);
     }
+    // Count only reachable leaves. A hidden analogue group can otherwise leave
+    // an empty still wallpaper enabled after its hands have been filtered.
+    if (scene.kind != PresetKind.KLCK) drawn = (paper != null ? 1 : 0) + countDrawn(roots);
+  }
+
+  private static int countDrawn(List<Layer> layers) {
+    int total = 0;
+    for (Layer l : layers) {
+      if (!l.visible || l.alpha <= 0 || l.scale <= 0) continue;
+      if (l.children != null) total += countDrawn(l.children);
+      else if (l.p.getAlpha() > 0 || l.image != null) total++;
+    }
+    return total;
   }
 
   static int color(String txt, int fallback) {
@@ -198,14 +216,19 @@ final class Renderer {
     c.drawColor(Color.BLACK);
     c.scale(w / 720f, h / (float) height);
     c.drawColor(background);
-    if (paper != null) cover(c, paper, W, height, brush());
+    int designHeight = height;
+    if (scene.kind == PresetKind.KWCH) {
+      designHeight = W;
+      fit.placeFace(c, height);
+      Path circle = new Path();
+      circle.addCircle(360, 360, 360, Path.Direction.CW);
+      c.clipPath(circle);
+      c.drawColor(face);
+    } else if (fit != null) fit.place(c, roots, height);
+    if (paper != null) cover(c, paper, W, designHeight, brush());
     if (motion != null) motion.begin();
     for (Layer l : roots) {
-      float x =
-          anchor(l.anchor, true, W - l.width(), 0, 0) + (l.anchor.contains("RIGHT") ? -l.dx : l.dx);
-      float y =
-          anchor(l.anchor, false, height - l.height(), 0, 0)
-              + (l.anchor.contains("BOTTOM") ? -l.dy : l.dy);
+      float x = l.x(), y = l.y(designHeight);
       if (motion != null
           && motion.dock > 0
           && l.anchor.contains("BOTTOM")
@@ -242,7 +265,18 @@ final class Renderer {
     final List<JSONObject> animations, events;
     final Paint p = brush();
     String type, anchor, shape, text = "", stack = "", prefix = "";
-    boolean visible = true;
+    boolean visible = true, analog;
+    int progressBackground;
+    float ringWidth;
+
+    float x() {
+      return anchor(anchor, true, W - width(), 0, 0) + (anchor.contains("RIGHT") ? -dx : dx);
+    }
+
+    float y(int h) {
+      return anchor(anchor, false, h - height(), 0, 0) + (anchor.contains("BOTTOM") ? -dy : dy);
+    }
+
     float w,
         h,
         left,
@@ -258,6 +292,7 @@ final class Renderer {
         alpha = 1,
         progress = 0;
     Bitmap image;
+    Series series;
     String suffix = "";
     float suffixScale = 1f;
     ArrayList<Layer> children;
@@ -297,7 +332,12 @@ final class Renderer {
       type = o.optString("internal_type", "");
       String title = o.optString("internal_title").toLowerCase(Locale.ROOT);
       anchor = get("position_anchor", "CENTER");
-      if (LockLayout.control(title)) {
+      if (o.optBoolean("internal_locked")) {
+        scene.notes.add("Protected components");
+        hide();
+        return;
+      }
+      if (scene.kind == PresetKind.KLCK && LockLayout.control(title)) {
         hide();
         return;
       }
@@ -340,19 +380,15 @@ final class Renderer {
           return;
         }
       }
+      if (o.has("fx_gradient") || o.has("fx_shadow") || o.has("fx_mask"))
+        scene.notes.add("Layer effects");
       switch (type) {
         case "OverlapLayerModule":
         case "StackLayerModule":
         case "KomponentModule":
           {
-            if (type.equals("KomponentModule")) {
-              if (o.optBoolean("internal_locked")) {
-                scene.notes.add("Protected components");
-                hide();
-                return;
-              }
+            if (type.equals("KomponentModule") && o != scene.root)
               scene.notes.add("Component styling");
-            }
             children = new ArrayList<>();
             margin = value("config_margin", 0);
             if (type.equals("StackLayerModule")) stack = get("config_stacking", "VERTICAL_CENTER");
@@ -411,7 +447,10 @@ final class Renderer {
             prefix = "shape";
             shape = get("shape_type", "SQUARE");
             w = value("shape_width", 100);
-            h = shape.equals("CIRCLE") || shape.equals("SQUARE") ? w : value("shape_height", w);
+            h =
+                shape.equals("CIRCLE") || shape.equals("SQUARE") || shape.equals("SLICE")
+                    ? w
+                    : value("shape_height", w);
             rad = value("shape_corners", 0);
             String uri = get("fx_bitmap", "");
             if (!uri.isEmpty()) image = scene.image(uri);
@@ -424,6 +463,7 @@ final class Renderer {
                     "ELLIPSE",
                     "TRIANGLE",
                     "LINE",
+                    "SLICE",
                     "ARC")
                 .contains(shape)) {
               scene.notes.add("Custom shapes");
@@ -432,6 +472,28 @@ final class Renderer {
             }
             break;
           }
+        case "SeriesModule":
+          if (!live || phoneClock || (k.noDates && get("series_series", "").startsWith("DAY"))) {
+            hide();
+            return;
+          }
+          prefix = "series";
+          try {
+            series = new Series(this, k);
+            w = series.length;
+            h = series.dial ? w : series.cross;
+            hasClock = true;
+            if (!get("series_series", "").startsWith("DAY")) hasTime = true;
+            scene.notes.add("Series spacing");
+          } catch (RuntimeException unsupported) {
+            scene.notes.add("Series formula");
+            hide();
+            return;
+          }
+          break;
+        case "CurvedTextModule":
+          scene.notes.add("Curved text flattened");
+        // Fall through to normal text so the value and typeface can still be edited.
         case "TextModule":
         case "MorphingTextModule":
           {
@@ -494,6 +556,8 @@ final class Renderer {
                 text = text.substring(0, open);
               }
             }
+            boolean bold = text.startsWith("[b]") && text.endsWith("[/b]");
+            if (bold) text = text.substring(3, text.length() - 4);
             if (text.contains("[")) {
               text = text.replaceAll("\\[/?[a-zA-Z]+(?:=[^\\]]*)?\\]", "");
               scene.notes.add("Rich text styles");
@@ -502,9 +566,14 @@ final class Renderer {
             if (filter.contains("UP")) text = text.toUpperCase(Locale.getDefault());
             if (filter.contains("LOW")) text = text.toLowerCase(Locale.getDefault());
             p.setTypeface(scene.font(get("text_family", "")));
+            if (bold) p.setTypeface(Typeface.create(p.getTypeface(), Typeface.BOLD));
             p.setTextSize(clamp(value("text_size", 32), .5f, 600));
             if (o.has("text_letter_spacing"))
               p.setLetterSpacing(clamp(value("text_letter_spacing", 0) / 100f, -.3f, 2));
+            if (type.equals("CurvedTextModule")) {
+              p.setTextScaleX(clamp(1 + value("text_ratio", 0) / 100f, .25f, 3f));
+              p.setLetterSpacing(clamp(value("text_spacing", 0) / p.getTextSize(), -.3f, 2));
+            }
             for (String line : text.split("\n")) w = Math.max(w, p.measureText(line));
             w += p.measureText(suffix) * suffixScale;
             if (get("text_size_type", "").contains("FIXED_WIDTH") && w > 0) {
@@ -545,11 +614,17 @@ final class Renderer {
               hide();
               return;
             }
-            w = value("progress_width", 200);
-            h = value("progress_height", 12);
-            shape = "RECT";
+            w = value("style_size", value("progress_width", 200));
+            h = value("style_height", value("progress_height", 12));
+            shape = get("style_style", "RECT");
+            p.setColor(color(get("color_fgcolor", ""), p.getColor()));
+            progressBackground =
+                color(get("color_bgcolor", ""), (p.getColor() & 0xffffff) | 0x33000000);
+            if (shape.equals("CIRCLE")) {
+              ringWidth = clamp(h, 1, w / 2);
+              h = w;
+            } else if (!shape.equals("RECT")) scene.notes.add("Progress styling");
             rad = h / 2;
-            scene.notes.add("Progress styling");
             break;
           }
         default:
@@ -572,6 +647,21 @@ final class Renderer {
         }
       }
       String rotate = get(prefix + "_rotate_mode", "");
+      if (rotate.startsWith("CLOCK_")) {
+        if (!live || phoneClock) {
+          hide();
+          return;
+        }
+        int sec = k.now.get(Calendar.SECOND), min = k.now.get(Calendar.MINUTE);
+        boolean smooth = rotate.endsWith("_SMOOTH");
+        analog = true;
+        hasClock = hasTime = true;
+        if (rotate.startsWith("CLOCK_HOUR"))
+          angle += 30f * (k.now.get(Calendar.HOUR) + (smooth ? min / 60f : 0));
+        else if (rotate.startsWith("CLOCK_MINUTE")) angle += 6f * (min + (smooth ? sec / 60f : 0));
+        else if (rotate.startsWith("CLOCK_SECOND")) angle += 6f * sec;
+        else scene.notes.add("Rotation mode");
+      }
       if (rotate.startsWith("DEG")) angle += Kode.number(rotate.substring(3), 0);
       if (!(w > 0 && h > 0) || w > 30000 || h > 30000) {
         hide();
@@ -591,7 +681,11 @@ final class Renderer {
         if (isRoot || !animations.isEmpty()) motion.transform(c, this);
       }
       c.scale(scale, scale);
-      if (angle != 0) c.rotate(angle, w / 2, h / 2);
+      if (angle != 0)
+        c.rotate(
+            angle,
+            w / 2 + (analog ? (right - left) / (2 * scale) : 0),
+            h / 2 + (analog ? (bottom - top) / (2 * scale) : 0));
       if (children != null) {
         if (alpha < 1) c.saveLayerAlpha(null, Math.round(alpha * 255));
         float pos = 0;
@@ -608,18 +702,33 @@ final class Renderer {
           } else {
             px = anchor(l.anchor, true, w - l.width(), l.left, l.right);
             py = anchor(l.anchor, false, h - l.height(), l.top, l.bottom);
+            if (scene.kind != PresetKind.KLCK) {
+              px += l.anchor.contains("RIGHT") ? -l.dx : l.dx;
+              py += l.anchor.contains("BOTTOM") ? -l.dy : l.dy;
+            }
           }
           l.draw(c, px, py, ox, oy, factor * scale, false);
         }
         if (alpha < 1) c.restore();
+      } else if (series != null) {
+        series.paint(c, p);
       } else if (type.equals("BitmapModule")) {
         c.drawBitmap(image, null, new RectF(0, 0, w, h), p);
       } else if (type.equals("ProgressModule")) {
         int col = p.getColor();
-        p.setAlpha(50);
-        c.drawRoundRect(0, 0, w, h, rad, rad, p);
-        p.setColor(col);
-        c.drawRoundRect(0, 0, w * progress, h, rad, rad, p);
+        p.setColor(progressBackground);
+        if (shape.equals("CIRCLE")) {
+          p.setStyle(Paint.Style.STROKE);
+          p.setStrokeWidth(ringWidth);
+          float inset = ringWidth / 2;
+          c.drawCircle(w / 2, h / 2, (w - ringWidth) / 2, p);
+          p.setColor(col);
+          c.drawArc(inset, inset, w - inset, h - inset, -90, 360 * progress, false, p);
+        } else {
+          c.drawRoundRect(0, 0, w, h, rad, rad, p);
+          p.setColor(col);
+          c.drawRoundRect(0, 0, w * progress, h, rad, rad, p);
+        }
       } else if (type.equals("FontIconModule")) {
         if (shape.equals("keyboard_arrow_up")) {
           Path arrow = new Path();
@@ -655,15 +764,26 @@ final class Renderer {
             path.addOval(0, 0, w, h, Path.Direction.CW);
             break;
           case "TRIANGLE":
-            path.moveTo(w / 2, 0);
-            path.lineTo(w, h);
-            path.lineTo(0, h);
+            if (scene.kind == PresetKind.KLCK) {
+              path.moveTo(w / 2, 0);
+              path.lineTo(w, h);
+              path.lineTo(0, h);
+            } else {
+              path.moveTo(0, 0);
+              path.lineTo(w, h / 2);
+              path.lineTo(0, h);
+            }
             path.close();
             break;
           case "LINE":
             path.moveTo(0, 0);
             path.lineTo(w, h);
             p.setStyle(Paint.Style.STROKE);
+            break;
+          case "SLICE":
+            path.moveTo(w / 2, h / 2);
+            path.arcTo(0, 0, w, h, value("shape_start", -90), value("shape_angle", 90), false);
+            path.close();
             break;
           case "ARC":
             path.addArc(0, 0, w, h, value("shape_start", 0), value("shape_sweep", 180));

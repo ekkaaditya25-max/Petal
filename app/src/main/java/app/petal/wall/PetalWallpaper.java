@@ -112,7 +112,7 @@ public final class PetalWallpaper extends WallpaperService {
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences p, String key) {
-      if (key != null && key.startsWith("formula_")) {
+      if (key != null && (key.startsWith("formula_") || key.startsWith("fit_"))) {
         force = true;
         refresh();
       }

@@ -11,7 +11,8 @@ import org.json.*;
 final class Scene {
   static final String BUILTIN = "rose1";
   static final int MB = 1024 * 1024;
-  final String id, title;
+  final String id, title, sourceHash;
+  final PresetKind kind;
   final Context context;
   final Adapt plan;
   final JSONObject root, globals;
@@ -54,15 +55,19 @@ final class Scene {
     File dir = new File(home(c), id);
     if (BUILTIN.equals(id) && !new File(dir, "index.json").isFile()) {
       try (InputStream in = c.getAssets().open("rose.klck")) {
-        return extract(c, id, in);
+        return extract(c, id, in, PresetKind.KLCK);
       }
     }
     return new Scene(c, dir);
   }
 
   static synchronized Scene add(Context c, InputStream in) throws Exception {
+    return add(c, in, PresetKind.KLCK);
+  }
+
+  static synchronized Scene add(Context c, InputStream in, PresetKind kind) throws Exception {
     if (in == null) throw new IOException("Could not open this document.");
-    return extract(c, UUID.randomUUID().toString(), in);
+    return extract(c, UUID.randomUUID().toString(), in, kind);
   }
 
   static void clean(File d) {
@@ -75,22 +80,50 @@ final class Scene {
     SharedPreferences s = state(c);
     String old = selected(c);
     s.edit().putString("selected", id).apply();
-    File[] dirs = home(c).listFiles();
-    if (dirs != null)
-      for (File d : dirs) {
-        String n = d.getName();
-        if (isId(n)
-            && !n.equals(id)
-            && !n.equals(old)
-            && !n.equals(BUILTIN)
-            && !n.equals(fileId(active(c)))
-            && !n.equals(fileId(s.getString("pending", "")))
-            && !n.equals(fileId(s.getString("lockId", "")))
-            && !n.equals(fileId(s.getString("homeId", "")))) clean(d);
-      }
+    prune(c, old);
   }
 
-  static boolean commitLive(Context c, String id, int which) {
+  /** The automatic cleanup also retains the previous selection for quick switching. */
+  static synchronized int prune(Context c, String previous) {
+    SharedPreferences s = state(c);
+    Set<String> keep =
+        new HashSet<>(
+            Arrays.asList(
+                BUILTIN,
+                previous,
+                selected(c),
+                fileId(active(c)),
+                fileId(s.getString("pending", "")),
+                fileId(s.getString("homeId", "")),
+                fileId(s.getString("lockId", ""))));
+    int removed = 0;
+    boolean failed = false;
+    File[] dirs = home(c).listFiles();
+    if (dirs == null) return home(c).exists() ? -1 : 0;
+    for (File d : dirs) {
+      String id = d.getName();
+      if (!isId(id) || keep.contains(id)) continue;
+      clean(d);
+      if (d.exists()) failed = true;
+      else removed++;
+    }
+    // Older versions retained some preferences even after their import was discarded.
+    SharedPreferences.Editor edits = s.edit();
+    for (String key : s.getAll().keySet()) {
+      int split = key.lastIndexOf('_');
+      if (split < 0) continue;
+      String id = key.substring(split + 1);
+      if (isId(id)
+          && !keep.contains(id)
+          && !new File(home(c), id).exists()
+          && key.substring(0, split).matches("formula|firstClock|firstBand|boost|liveTab|dir|fit"))
+        edits.remove(key);
+    }
+    edits.apply();
+    return failed ? -1 : removed;
+  }
+
+  static synchronized boolean commitLive(Context c, String id, int which) {
     if (!validVariant(id)) return false;
     SharedPreferences.Editor ed = state(c).edit().putString("active", id);
     if ((which & 1) != 0) ed.putString("homeId", id);
@@ -121,13 +154,15 @@ final class Scene {
     return new String(bytes, "UTF-8");
   }
 
-  private static Scene extract(Context c, String id, InputStream in) throws Exception {
+  private static Scene extract(Context c, String id, InputStream in, PresetKind hint)
+      throws Exception {
     File dir = new File(home(c), id);
     if (!dir.mkdirs() && !dir.isDirectory()) throw new IOException("No space for theme.");
     boolean done = false;
     try {
       File raw = new File(dir, "pack");
-      copy(in, raw, 80 * MB);
+      java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+      copy(new java.security.DigestInputStream(in, sha), raw, 80 * MB);
       JSONObject index = new JSONObject();
       int total = 0, count = 0;
       try (ZipFile archive = new ZipFile(raw)) {
@@ -142,7 +177,9 @@ final class Scene {
               || Arrays.asList(path.split("/")).contains(".."))
             throw new IOException("Invalid theme path.");
           String name = path.substring(path.lastIndexOf('/') + 1);
-          boolean preset = name.equals("preset.json");
+          boolean component = name.equals("komponent.json");
+          boolean preset = component || name.equals("preset.json");
+          if (component) hint = PresetKind.KOMP;
           if (!preset
               && !("/" + path).contains("/bitmaps/")
               && !("/" + path).contains("/fonts/")
@@ -159,11 +196,17 @@ final class Scene {
           index.put(key, file);
         }
       } catch (ZipException e) {
-        throw new IOException("Choose a readable .klck or .klck.zip preset.");
+        throw new IOException("Choose an open KLCK, KLWP, KWGT, KOMP or KWCH archive.");
       }
       raw.delete();
       if (!index.has("preset.json"))
-        throw new IOException("No preset.json in this file. Choose a KLCK preset.");
+        throw new IOException(
+            "No preset.json or komponent.json. Select a single exported Kustom file.");
+      // Store the layout hint, never the original URI or document name.
+      index.put("@kind", hint.name());
+      index.put(
+          "@sha256",
+          String.format(Locale.ROOT, "%064x", new java.math.BigInteger(1, sha.digest())));
       try (FileOutputStream f = new FileOutputStream(new File(dir, "index.json"))) {
         f.write(index.toString().getBytes("UTF-8"));
       }
@@ -194,7 +237,7 @@ final class Scene {
     try {
       return new JSONObject(json);
     } catch (JSONException | StackOverflowError e) {
-      throw new IOException("Unreadable or protected KLCK data.");
+      throw new IOException("Unreadable or protected Kustom data.");
     }
   }
 
@@ -202,9 +245,11 @@ final class Scene {
     context = c.getApplicationContext();
     id = dir.getName();
     JSONObject idx = object(read(new File(dir, "index.json")));
+    sourceHash = idx.optString("@sha256", "");
     Iterator<String> keys = idx.keys();
     while (keys.hasNext()) {
       String name = keys.next();
+      if (name.equals("@kind") || name.equals("@sha256")) continue;
       File f = new File(dir, idx.getString(name));
       assets.put(name, f);
       assets.put(name.substring(name.lastIndexOf('/') + 1), f);
@@ -212,12 +257,32 @@ final class Scene {
     File preset = assets.get("preset.json");
     if (preset == null) throw new IOException("Missing preset.json.");
     JSONObject p = object(read(preset)), info = p.optJSONObject("preset_info");
-    if (info != null && info.optBoolean("locked"))
-      throw new IOException("Protected preset. Open it in KLCK or choose an unlocked export.");
-    root = p.optJSONObject("preset_root");
-    if (root == null
-        || !root.optString("internal_type", "RootLayerModule").equals("RootLayerModule"))
-      throw new IOException("This preset has no readable KLCK root.");
+    JSONObject node = p.optJSONObject("preset_root");
+    if (p.optBoolean("locked")
+        || (info != null && info.optBoolean("locked"))
+        || (node != null && node.optBoolean("internal_locked")))
+      throw new IOException("Protected preset. Choose an unlocked export from its creator.");
+    if (node == null) throw new IOException("Missing Kustom root layer.");
+    String type = node.optString("internal_type", "RootLayerModule");
+    PresetKind format = PresetKind.valueOf(idx.optString("@kind", "KLCK"));
+    if (type.equals("KomponentModule")) {
+      kind = PresetKind.KOMP;
+      root =
+          new JSONObject()
+              .put("internal_type", "RootLayerModule")
+              .put("viewgroup_items", new JSONArray().put(node));
+    } else {
+      if (!type.equals("RootLayerModule") || format == PresetKind.KOMP)
+        throw new IOException("The file has an unsupported Kustom root layer.");
+      if (format == PresetKind.KUSTOM && info != null)
+        format = PresetKind.fromName(info.optString("archive").replaceAll("/+$", ""));
+      if (format == PresetKind.KUSTOM
+          && node.has("config_scale_value")
+          && !node.has("background_type")
+          && !node.has("background_color")) format = PresetKind.KWGT;
+      kind = format;
+      root = node;
+    }
     if (modules(root, 0) > 900) throw new IOException("This preset has too many layers.");
     globals =
         root.optJSONObject("globals_list") == null
@@ -229,6 +294,12 @@ final class Scene {
             : info.optString("title").replaceAll("[\\p{Cntrl}\\u202a-\\u202e]", " ").trim();
     title = t.isEmpty() ? "Untitled theme" : t.substring(0, Math.min(80, t.length()));
     plan = new Adapt(this);
+    if (kind != PresetKind.KLCK && plan.actionCount > 0) notes.add("Preset actions skipped");
+    if (kind != PresetKind.KLCK && plan.anyAnimation) notes.add("Wallpaper animations simplified");
+    if (kind != PresetKind.KLCK
+        && info != null
+        && (info.optInt("xscreens", 1) > 1 || info.optInt("yscreens", 1) > 1))
+      notes.add("Single wallpaper page");
   }
 
   static int modules(JSONObject n, int depth) throws IOException {
@@ -267,6 +338,30 @@ final class Scene {
             .replace("%20", " ");
     File f = assets.get(key);
     return f != null ? f : assets.get(key.substring(key.lastIndexOf('/') + 1));
+  }
+
+  File thumbnail() {
+    for (String name :
+        new String[] {
+          "preset_thumb_portrait.jpg", "komponent_thumb.jpg", "preset_thumb_landscape.jpg"
+        }) if (assets.containsKey(name)) return assets.get(name);
+    return null;
+  }
+
+  // The exporter's reference still is never substituted for live artwork or counted as a layer.
+  Bitmap reference() {
+    File f = thumbnail();
+    if (f == null) return null;
+    BitmapFactory.Options op = new BitmapFactory.Options();
+    op.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(f.getPath(), op);
+    if (op.outWidth <= 0 || op.outHeight <= 0 || op.outWidth > 24576 || op.outHeight > 24576)
+      return null;
+    op.inJustDecodeBounds = false;
+    op.inSampleSize = 1;
+    while ((long) (op.outWidth / op.inSampleSize) * (op.outHeight / op.inSampleSize) > 1600000L)
+      op.inSampleSize *= 2;
+    return BitmapFactory.decodeFile(f.getPath(), op);
   }
 
   Bitmap image(String uri) {

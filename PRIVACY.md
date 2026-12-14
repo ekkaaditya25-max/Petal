@@ -1,38 +1,53 @@
 # Petal privacy policy
 
-**Effective 14 December 2026 · Android app 2.2 · `app.petal.wall`**
+Effective 14 December 2026 · Petal 2.4 preview · app.petal.wall
 
-Petal is an offline wallpaper app maintained by [@ekkaaditya25-max](https://github.com/ekkaaditya25-max). This policy covers the signed Petal 2.2 APK in this package. Other apps, forks, file providers and GitHub have their own policies.
+Petal is an offline Android wallpaper app maintained by @ekkaaditya25-max. This policy covers the original Petal app. A separate optional computer tool is described below.
 
-## What stays on your device
+## What leaves your phone
 
-Petal has no account system or server. The APK requests no Internet permission. It includes no advertising, analytics or third-party crash reporting SDK. Petal does not upload, sell or share your data with the maintainer or advertisers.
+Petal has no account, server, ads, Internet permission, remote analytics or crash reporting SDK. The app does not send your themes or usage data to its maintainer. The maintainer does not sell your data or share it with advertisers.
 
-| When you use | What Petal processes | Where it goes |
-|---|---|---|
-| Theme import | The file you choose, preset text and formulas, images, thumbnails and fonts | Android supplies the chosen file. Petal makes a temporary copy and extracts supported contents into app-private storage. |
-| Formula Lab and preferences | Edited formulas, local theme IDs, layout choices, gesture direction and shortcut settings | Local files and app preferences |
-| Wallpaper and previews | Time, date, time zone, language, display and clock settings, device model, battery and charging state | Computed on the device. Android receives the wallpaper image or renders the live surface and may retain the chosen wallpaper identifier. |
-| Other supported formulas | Depending on the theme, Android version and build, device uptime, dark mode, power-saving or lock state, battery temperature and voltage, memory and storage totals | Used locally to calculate values and draw the theme |
-| Swipe session | Touch positions, timing and progress | Handled in memory. Android performs authentication. Petal receives a result and never asks for or reads your PIN, password or biometric data. |
+Your Android system, document provider, keyboard, optional Shizuku manager, camera app and browser operate separately. A cloud provider may download a document you select. The support button opens a public GitHub page only after confirmation.
 
-**Lock screens are visible to other people.** Review a theme before applying it. Its pictures, text, device label or formula output may appear before you unlock. Never put credentials or other sensitive details in a theme.
+## Imports and wallpaper
 
-## Permissions and Android services
+When you select a preset, Android gives Petal a read stream. Petal computes a SHA-256 digest of the file and makes a temporary private copy for extraction. Supported artwork, photos in the preset, fonts, thumbnails, formulas, titles and the digest are stored in the app’s private directory. The original file stays unchanged. Petal does not save the document URI or request access to your entire photo library.
 
-- **Set wallpaper** lets Petal apply a still lock wallpaper. Android controls the live wallpaper picker. The live service is protected by Android's `BIND_WALLPAPER` requirement.
-- **Camera** is requested at runtime only if you enable the optional Torch shortcut. Petal uses Android's torch controls. It does not capture, store or transmit photos or video. Denying this permission leaves the rest of Petal available. To revoke it, open Android Settings → Apps → Petal → Permissions → Camera.
-- The optional Camera button opens an external camera app through Android. That app handles any photos you take. The Home button uses Android's normal unlock process when required.
-- Petal does not request location, microphone, contacts, broad file access, notification access, an accessibility service or permission to draw over other apps. A preset may contain fields for weather, location or other unsupported data. Petal does not fetch those feeds.
+Local preferences remember selected and applied themes, layout and formula edits, shortcut choices, gesture settings and whether you have seen the setup guide. When applied, Android receives the wallpaper image or displays a live surface. Android can retain a wallpaper identifier.
 
-A cloud document provider may download a file when you choose it. Your Android system, keyboard, file provider and camera app operate separately from Petal.
+Anyone looking at your locked phone may see the pictures, text or information shown by a theme. Preview it before applying. Avoid sensitive information on your lock screen.
+
+## Device data and permissions
+
+Petal uses local time, date, time zone, language, display information, clock settings, device model, battery level and charging state. Supported formulas can also read uptime, power saving, dark mode, lock state, battery temperature and voltage, and memory or storage totals. These values help render the design on the device.
+
+Set wallpaper applies a still lock wallpaper. The system picker handles live wallpaper. The optional swipe session uses touch positions and timing in memory. Android handles authentication. Petal receives the result and never requests your PIN, password, face or fingerprint data.
+
+Camera permission is requested only for the optional Torch control. Petal uses the light and does not capture photos, video or audio. The Camera shortcut opens a separate camera app. To revoke camera access, open Android Settings → Apps → Petal → Permissions.
+
+Petal does not ask for contacts, microphone, precise location, messages, notifications, accessibility access or permission to draw over other apps. It does not request your name, phone number or email to run.
+
+## Optional system controls
+
+Shizuku access is optional and powerful. Petal asks when you choose Connect Shizuku. A local ADB-mode helper receives fixed setting identifiers and validated values for battery percentage, status clock seconds or animator duration. Petal saves prior and attempted values privately for restore. Presets cannot invoke this service. Closing the panel releases the helper. Revoke access in Shizuku when finished.
+
+The separate desktop ADB helper reads the current profile and connection serial on an authorised computer to identify the device. It uses a hash of that serial as the filename for settings backups under ~/.petal-appearance on that computer. It communicates with the phone using ADB. Restore from the same computer and connection. A successful full restore removes that backup.
+
+## Optional local diagnostics
+
+Diagnostics are off by default. If you turn them on, Petal stores aggregate counts of app starts, imports, confirmed wallpaper selections and handled errors by category. There are no timestamps, account identifiers, filenames, captured screens, stack traces or event histories in these counters. They stay in local preferences. Turning diagnostics off erases them. You can also reset them under Help & privacy → Data controls.
 
 ## Retention and deletion
 
-Petal keeps local copies to render selected, recent or applied themes. Older unused imports can be removed when you switch themes. Preferences and edits may remain until you clear app storage or uninstall. Petal disables Android app backup in its manifest. Device transfer and system wallpaper behavior depend on Android and the device maker.
+Petal keeps selected, recent and applied imports. It can remove older unused copies as you switch themes. Clear unused imports in Data controls to remove unreferenced copies and their local edits. Active, selected and pending themes stay protected. App preferences otherwise persist until you clear storage or uninstall. Android app backup is disabled. On Android 12 and later Petal also asks Android to exclude internal files and preferences from cloud backups and device transfers. Device behavior can vary by manufacturer.
 
-To remove Petal data, first select a different wallpaper in Android. Then use **Settings → Apps → Petal → Storage → Clear storage** or uninstall Petal. A still wallpaper can remain in Android until replaced. Your original theme files, downloads and external camera photos are separate. You can delete them in their respective apps.
+To remove all local app data, restore optional phone settings first with the method you used to change them. Select another wallpaper in Android, then open Android Settings → Apps → Petal → Storage → Clear storage, or uninstall. Android may retain still images and settings until replaced. The original preset, external photos, downloaded files and separate ADB backups are outside Petal storage.
 
-## Questions and updates
+## Support and updates
 
-For general questions, use the [Issues tab](https://github.com/ekkaaditya25-max/Petal/issues) on the maintainer’s Petal repository. Issues are public. Keep names, notifications, photos, private themes and device identifiers out of reports. See [security reporting](SECURITY.md) for sensitive issues. This document will be updated here if the app's data practices change.
+For general questions or a private contact request, use https://github.com/ekkaaditya25-max/Petal/issues
+
+GitHub is a separate service. Opening it can share normal browser connection information with GitHub. Petal attaches no data or report. Anything you post in a public issue, including your GitHub username, can be seen by others and may remain visible until edited or removed there. Never post private information, device identifiers, security details, screenshots with notifications or personal files. Ask for a private channel if needed.
+
+Material changes will be reflected in a dated policy in the app and release package.

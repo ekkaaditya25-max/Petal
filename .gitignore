@@ -43,5 +43,6 @@ google-services.json
 *.klck
 !app/src/main/assets/rose.klck
 
-# The reviewed public installer only. Local build outputs stay ignored.
+# Only reviewed public installers. Local build outputs stay ignored.
 !downloads/Petal-2.2.apk
+!downloads/Petal-2.4.apk

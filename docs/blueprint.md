@@ -19,6 +19,8 @@ The goal became a single wallpaper that looks right as soon as the phone wakes. 
 | 2.0 | Local KLCK import, live and still wallpaper paths, Formula Lab and a foreground swipe session | Make a preset usable outside the editor and let Android handle security. |
 | 2.1 | Reserve the main time area for Android when a wallpaper includes Lock, add optional shading and individually controlled shortcuts | Avoid two large clocks competing for one position. |
 | 2.2 | Add **Theme clock on first lock**. With Rose, remove the Chinese date and five-day calendar while keeping the theme clock. | A phone with its main clock hidden can show Rose’s time on the first frame Petal supplies. The upper gap accommodates a remaining compact system row. |
+| 2.3 preview | Read five Kustom formats, show embedded thumbnails, fit compact designs and expose optional appearance settings. | Keep the input stream read-only and phone settings separate from presets. |
+| 2.4 preview | Add a skippable guide, a local document reader, storage controls and opt-in counters. | Make the app understandable and auditable on an offline device. |
 
 ## Map of the code
 
@@ -27,6 +29,9 @@ Petal uses the Android SDK, Java and Canvas. The release targets API 36 and supp
 | Stage | Where to read | Responsibility |
 |---|---|---|
 | Select and preview | [MainActivity](../app/src/main/java/app/petal/wall/MainActivity.java), [ArtworkView](../app/src/main/java/app/petal/wall/ArtworkView.java) | Launch the system document picker, load previews off the UI thread, remember per-theme choices and present a wallpaper destination. |
+| Help & privacy | HelpCenter, Diagnostics, tools/legal.py | Present setup, read bundled policies, confirm public support links, and keep optional counters separate from themes. |
+| Appearance | SystemControls, Appearance, PetalSettingsService | Handle manual permission, a restricted local service and restore records. The standalone computer helper keeps a separate backup. |
+| Fit designs | PresetKind, WidgetFit, Series | Fit a widget, standalone component or circular watch layout into a phone wallpaper. |
 | Import | [Scene](../app/src/main/java/app/petal/wall/Scene.java) | Copy the selected file, parse its ZIP and JSON, validate paths, store assets under generated names and track selected and applied themes. |
 | Adapt | [Adapt](../app/src/main/java/app/petal/wall/Adapt.java) | Index editable text, animation rules, gestures and unsupported functions. Apply saved local text overrides. |
 | Calculate | [Kode](../app/src/main/java/app/petal/wall/Kode.java), [NativeFunctions](../app/src/main/java/app/petal/wall/NativeFunctions.java) | Evaluate a bounded set of expressions against local values. Track date and time reads separately. |

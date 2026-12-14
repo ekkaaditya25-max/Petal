@@ -1,12 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-feature android:name="android.software.live_wallpaper" android:required="false"/>
     <application android:label="@string/name" android:theme="@style/Petal" android:icon="@mipmap/icon"
-                 android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+                 android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true"/>
+        <provider android:name="rikka.shizuku.ShizukuProvider"
+                  android:authorities="app.petal.wall.shizuku"
+                  android:enabled="true" android:exported="true" android:multiprocess="false"
+                  android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

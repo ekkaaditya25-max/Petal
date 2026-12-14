@@ -20,7 +20,7 @@ final class Adapt {
       directions = new LinkedHashSet<>();
   final Scene scene;
   int animations, gestures, actionCount, modules;
-  boolean hint, seconds;
+  boolean hint, seconds, anyAnimation;
   final String key;
   final JSONObject overrides;
 
@@ -46,7 +46,9 @@ final class Adapt {
       else if (name.length() <= 3) unavailable.add(name);
     }
     seconds =
-        s.contains(":ss")
+        s.contains("CLOCK_SECOND")
+            || s.contains("CLOCK_MINUTE_SMOOTH")
+            || s.contains(":ss")
             || s.contains("df(ss")
             || s.contains("df(s)")
             || s.contains("tf(")
@@ -106,6 +108,20 @@ final class Adapt {
     modules++;
     if (o.optString("internal_type").endsWith("TextModule")) {
       String field = String.valueOf(layers.size());
+      JSONObject expressions = o.optJSONObject("internal_formulas");
+      JSONObject globalRefs = o.optJSONObject("internal_globals");
+      if (!o.has("text_expression")
+          && scene.kind != PresetKind.KLCK
+          && (expressions == null || !expressions.has("text_expression"))
+          && (globalRefs == null || !globalRefs.has("text_expression"))) {
+        // Some Kustom exports omit the stock digital clock expression.
+        try {
+          o.put("text_expression", "$df(hh:mm)$");
+        } catch (JSONException impossible) {
+          throw new AssertionError(impossible);
+        }
+        scene.notes.add("Default time text");
+      }
       String original = o.optString("text_expression");
       String title = o.optString("internal_title").trim();
       if (title.isEmpty()) title = "Text " + (layers.size() + 1);
@@ -131,6 +147,8 @@ final class Adapt {
         if (o != scene.root) hint = true;
       }
     }
+    if (o.has("internal_animations") && !list(o, "internal_animations").isEmpty())
+      anyAnimation = true;
     for (JSONObject x : list(o, "internal_animations"))
       if (x.optString("type").startsWith("SCROLL")) animations++;
     for (JSONObject child : Scene.children(o)) visit(child);
@@ -156,7 +174,9 @@ final class Adapt {
         scene.notes.isEmpty()
             ? ""
             : "\nSkipped or simplified · " + TextUtils.join(", ", scene.notes);
-    return (modules - 1)
+    return scene.kind.name()
+        + "  ·  "
+        + (modules - 1)
         + " layers  ·  "
         + width
         + " × "

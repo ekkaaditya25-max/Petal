@@ -1,7 +1,7 @@
 <resources>
     <string name="name">Petal</string>
     <string name="live">Petal Live</string>
-    <string name="desc">Live KLCK artwork selected in Petal. Your phone handles unlocking.</string>
+    <string name="desc">Live Kustom artwork selected in Petal. Your phone handles unlocking.</string>
     <color name="cream">#FAF8F5</color>
     <color name="plum">#432450</color>
     <style name="Petal" parent="android:style/Theme.Material.Light.NoActionBar">

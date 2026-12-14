@@ -1,0 +1,54 @@
+Petal Free Use and Modification Permission Licence 1.0
+
+Copyright (c) 2026 Petal contributors, to the extent copyright applies.
+All rights reserved except as stated below.
+
+1. What this covers
+
+These terms apply to the original Petal application, source code, app
+icon, documentation and bundled project artwork, to the extent the
+contributors hold rights in them. The project maintainer is
+@ekkaaditya25-max (https://github.com/ekkaaditya25-max).
+
+2. Free use and sharing
+
+Anyone may download, install and use the original app free of charge.
+You may use all built-in controls, edit local theme text and formulas,
+and import, create and customise your own themes without asking us.
+You may read, copy, build and test the unmodified source for your own
+use. You may share the original signed APK or unchanged project package
+free of charge with this licence and the applicable third-party notices.
+Do not present a re-signed build as an official release.
+
+3. Permission before changing Petal
+
+Before modifying Petal itself, including for private use, obtain explicit
+written permission from the maintainer. This includes changing the code,
+patching the APK, rebranding the app, modifying the app icon or bundled
+project assets outside the built-in controls, or making a derivative
+version. Publishing, selling or distributing a modified version also
+requires explicit written permission covering that use. Permission is
+limited to the scope the maintainer confirms and the rights they control.
+
+To request permission, use the Modification permission issue template in
+the maintainer's Petal repository on GitHub or contact the maintainer in
+writing. Describe the version, proposed changes and intended distribution.
+Wait for an explicit written approval. Silence, a fork or a download is
+not approval. See PERMISSIONS.md for details.
+
+4. Other rights
+
+These terms do not restrict rights under applicable law or the GitHub
+Terms of Service, including the right to view and fork a public GitHub
+repository on GitHub. Third-party materials keep their own licences.
+In particular, the bundled Inter and Noto Sans SC fonts remain under the
+SIL Open Font License 1.1. See THIRD_PARTY_NOTICES.md and licenses/.
+These terms do not take ownership of your own themes or restrict rights
+in independently created materials. No rights in others' themes or marks
+are granted by these terms.
+
+5. Disclaimer
+
+The software is provided as is, without warranties, to the extent
+permitted by law. The contributors are not liable for loss or damage
+arising from use of the software to the extent permitted by law.

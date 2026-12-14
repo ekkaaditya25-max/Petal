@@ -132,6 +132,14 @@ public class PetalTest {
     assertNotNull(a.still);
     assertTrue(a.apply.isEnabled());
     capture(a, "screen", 1080, 2394);
+    a.system.performClick();
+    assertFalse(a.controls.apply.isEnabled());
+    assertFalse(a.controls.restore.isEnabled());
+    capturePanel(a.controls.sheet.list, "system-panel");
+    a.controls.connect.performClick();
+    assertFalse(a.controls.apply.isEnabled());
+    a.controls.sheet.dialog.dismiss();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
     assertEquals("Rose Paper V2", a.title.getText().toString());
     assertTrue(a.usingLive);
     assertTrue(a.first());
@@ -141,6 +149,13 @@ public class PetalTest {
     assertSame(a.firstFrame, a.current());
     a.enlarge();
     assertFalse(a.zoom.systemClock);
+    assertNotNull(a.sourceButton);
+    a.sourceButton.performClick();
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    AlertDialog reference = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals("Original thumbnail", Shadows.shadowOf(reference).getTitle());
+    reference.dismiss();
     a.viewer.dismiss();
     a.apply.performClick();
     assertEquals(
@@ -729,5 +744,537 @@ public class PetalTest {
     assertTrue(first.roots.get(1).text.contains("%"));
     assertEquals(1, Renderer.frame(app, s, 720, 1596, true, true).drawn);
     assertEquals(4, Renderer.frame(app, s, 720, 1596, true, false).drawn);
+  }
+
+  private Scene sample(PresetKind kind, String body) throws Exception {
+    return Scene.add(
+        RuntimeEnvironment.getApplication(),
+        fixture(
+            kind == PresetKind.KOMP ? "komponent.json" : "preset.json",
+            ("{'preset_info':{'title':'Petal study'},'preset_root':{'internal_type':'"
+                    + (kind == PresetKind.KOMP ? "KomponentModule" : "RootLayerModule")
+                    + "','viewgroup_items':["
+                    + body
+                    + "]}}")
+                .replace((char) 39, (char) 34)),
+        kind);
+  }
+
+  private final String timeAndDay =
+      "{'internal_type':'TextModule','text_expression':'$df(HH:mm)$','text_size':74},"
+          + "{'internal_type':'TextModule','text_expression':'$df(EEE)$','position_offset_y':120}";
+
+  @Test
+  public void formatRulesAndPersistence() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    assertEquals(PresetKind.KUSTOM, PresetKind.fromName("fake.klwp.exe"));
+    assertEquals(PresetKind.KUSTOM, PresetKind.fromName(null));
+    for (PresetKind k :
+        new PresetKind[] {
+          PresetKind.KLCK, PresetKind.KLWP, PresetKind.KWGT, PresetKind.KOMP, PresetKind.KWCH
+        }) {
+      assertEquals(k, PresetKind.fromName("name." + k.name().toLowerCase(java.util.Locale.ROOT)));
+      assertEquals(k, PresetKind.fromName("name." + k + ".ZiP"));
+      Scene s = sample(k, timeAndDay);
+      assertEquals(k, Scene.load(app, s.id).kind);
+      assertEquals(2, s.plan.layers.size());
+      assertEquals(2, Renderer.frame(app, s, 360, 800, true).drawn);
+      assertEquals(k == PresetKind.KLCK ? 1 : 2, Renderer.first(app, s, 360, 800, null).drawn);
+      s.plan.save(0, "$bi(level)$%");
+      Scene edited = Scene.load(app, s.id);
+      assertEquals("$bi(level)$%", edited.plan.layers.get(0).getString("text_expression"));
+      assertEquals(k, edited.kind);
+      assertTrue(Scene.commitLive(app, LockLayout.select(s.id, true, false), 3));
+      assertEquals(k, Scene.load(app, Scene.fileId(Scene.active(app))).kind);
+    }
+  }
+
+  @Test
+  public void widgetBoundsAndBackground() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene s =
+        sample(
+            PresetKind.KWGT,
+            "{'internal_type':'ShapeModule','shape_type':'RECT','shape_width':1200,'shape_height':600,'position_offset_y':500,'paint_color':'#ffde1144'}");
+    Bitmap frame = Renderer.first(app, s, 360, 800, null).bitmap(360, 800);
+    assertEquals(0xffde1144, frame.getPixel(180, 400));
+    assertEquals(0xffde1144, frame.getPixel(31, 400));
+    assertEquals(WidgetFit.COLOR[0], frame.getPixel(22, 400));
+    assertEquals(WidgetFit.COLOR[0], frame.getPixel(180, 480));
+    new WidgetFit(s).save(s, 0, 0, 2);
+    Scene again = Scene.load(app, s.id);
+    Bitmap moved = Renderer.first(app, again, 360, 800, null).bitmap(360, 800);
+    assertEquals(WidgetFit.COLOR[2], moved.getPixel(180, 400));
+    assertEquals(0xffde1144, moved.getPixel(180, 185));
+    assertEquals(2, new WidgetFit(again).backdrop);
+    assertEquals(0, new WidgetFit(sample(PresetKind.KWGT, timeAndDay)).backdrop);
+  }
+
+  @Test
+  public void validateComponentRoots() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    for (String body :
+        new String[] {
+          "{'internal_type':'KomponentModule','internal_locked':true}",
+          "{'internal_type':'Invalid'}",
+          "{'internal_type':'RootLayerModule'}"
+        }) {
+      try {
+        Scene.add(
+            app,
+            fixture(
+                "komponent.json", ("{'preset_root':" + body + "}").replace((char) 39, (char) 34)),
+            PresetKind.KOMP);
+        fail("Invalid component");
+      } catch (IOException expected) {
+      }
+    }
+    ByteArrayOutputStream b = new ByteArrayOutputStream();
+    try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(b)) {
+      for (String n : new String[] {"folder/preset.json", "komponent.json"}) {
+        zip.putNextEntry(new java.util.zip.ZipEntry(n));
+        zip.write("{}".getBytes("UTF-8"));
+        zip.closeEntry();
+      }
+    }
+    try {
+      Scene.add(app, new ByteArrayInputStream(b.toByteArray()), PresetKind.KWGT);
+      fail("Conflicting manifests");
+    } catch (IOException expected) {
+      assertTrue(expected.getMessage().contains("Duplicate"));
+    }
+  }
+
+  @Test
+  public void analogRotationAndRing() throws Exception {
+    Scene s =
+        sample(
+            PresetKind.KLWP,
+            "{'internal_type':'ShapeModule','shape_type':'RECT','shape_width':20,'shape_height':200,'shape_rotate_mode':'CLOCK_SECOND','position_padding_bottom':200},"
+                + "{'internal_type':'ProgressModule','style_style':'CIRCLE','style_size':500,'style_height':20,'color_fgcolor':'#ff881144','color_bgcolor':'#00000000'}");
+    java.util.Calendar now = new java.util.GregorianCalendar(2026, 11, 14, 9, 45, 15);
+    Renderer r = new Renderer(s, 1600, true, 25, false, true, now);
+    assertTrue(s.plan.seconds);
+    assertEquals(90f, r.roots.get(0).angle, .001f);
+    Bitmap b = r.bitmap(720, 1600);
+    assertEquals(0xff881144, b.getPixel(530, 630));
+    assertEquals(0xff000000, b.getPixel(190, 630));
+    assertEquals(0, Renderer.frame(RuntimeEnvironment.getApplication(), s, 360, 800, false).drawn);
+  }
+
+  @Test
+  public void widgetEditorAndLiveService() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene s = sample(PresetKind.KWGT, timeAndDay);
+    Scene.select(app, s.id);
+    org.robolectric.android.controller.ActivityController<MainActivity> ac =
+        Robolectric.buildActivity(MainActivity.class);
+    MainActivity a = ac.get();
+    a.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+    ac.setup();
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertTrue(a.usingLive && a.first());
+    assertTrue(a.sub.getText().toString().contains("KWGT"));
+    assertEquals("Layout", a.custom.getText().toString());
+    a.custom.performClick();
+    assertTrue(a.options.dialog.isShowing());
+    capturePanel(a.options.list, "fit-panel");
+    ((android.widget.Spinner) a.options.list.getChildAt(2)).setSelection(2);
+    a.options.list.getChildAt(8).performClick();
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertEquals(2, new WidgetFit(a.scene).placement);
+    a.apply.performClick();
+    assertEquals("first_" + s.id, Scene.state(a).getString("pending", ""));
+    org.robolectric.android.controller.ServiceController<PetalWallpaper> sc =
+        Robolectric.buildService(PetalWallpaper.class).create();
+    PetalWallpaper p = sc.get();
+    PetalWallpaper.ArtEngine engine = (PetalWallpaper.ArtEngine) p.onCreateEngine();
+    engine.preview = true;
+    engine.previewId = "first_" + s.id;
+    assertEquals(2, engine.layout(engine.choice(), Scene.load(app, s.id), 360, 800).drawn);
+    sc.destroy();
+    ac.pause().stop().destroy();
+  }
+
+  @Test
+  public void externalKustomExamplesIfPresent() throws Exception {
+    String dir = System.getenv("KUSTOM_EXAMPLES");
+    org.junit.Assume.assumeTrue(dir != null);
+    Application app = RuntimeEnvironment.getApplication();
+    File[] files = new File(dir).listFiles();
+    assertNotNull(files);
+    java.util.Arrays.sort(files);
+    for (File file : files) {
+      String name = file.getName();
+      PresetKind kind = PresetKind.fromName(name);
+      if (!file.isFile() || kind == PresetKind.KUSTOM) continue;
+      try (InputStream in = new FileInputStream(file)) {
+        Scene s;
+        try {
+          s = Scene.add(app, in, kind);
+        } catch (IOException e) {
+          if (e.getMessage().contains("Protected preset")) {
+            System.out.println("PROTECTED " + name);
+            continue;
+          }
+          throw e;
+        }
+        assertEquals(kind, s.kind);
+        Scene.select(app, s.id);
+        Renderer live = Renderer.first(app, s, 360, 800, null);
+        Bitmap image = live.bitmap(360, 800);
+        int pixels = 0;
+        for (int y = 0; y < 800; y += 3)
+          for (int x = 0; x < 360; x += 3)
+            if (image.getPixel(x, y) != image.getPixel(0, 0)) pixels++;
+        System.out.println("SAMPLE " + name + " " + live.drawn + " " + pixels + " " + s.notes);
+        if (name.matches(
+            "(ClassicDigital.kwgt|Analog.klwp.zip|DigitalAndBattery.kwgt|MnmlClock.klwp.zip)"))
+          assertTrue(name, live.drawn > 0 && pixels > 150);
+        save(image, "test-" + name);
+      }
+    }
+  }
+
+  @Test
+  public void seriesTextAndDefaultClock() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene s =
+        sample(
+            PresetKind.KWGT,
+            "{'internal_type':'SeriesModule','series_series':'CUSTOM','series_count':24,'series_current':'$df(H)$','series_formula':'$tc(lpad,"
+                + " index, 2, 0)$','style_style':'CIRCLE'},"
+                + "{'internal_type':'TextModule','internal_title':'Time'},"
+                + "{'internal_type':'CurvedTextModule','text_expression':'$df(EEE)$'}");
+    Renderer r = Renderer.first(app, s, 360, 800, null);
+    assertEquals(3, r.drawn);
+    assertEquals("03", r.roots.get(0).series.labels[3]);
+    assertTrue(r.roots.get(1).text.contains(":"));
+    assertTrue(s.notes.contains("Curved text flattened"));
+    assertEquals(2, s.plan.layers.size());
+    assertTrue(s.plan.originals.get(0).contains("df"));
+  }
+
+  @Test
+  public void importExamplesThroughDocumentPicker() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene included = Scene.add(app, new FileInputStream("app/src/main/assets/rose.klck"));
+    Scene.select(app, included.id);
+    org.robolectric.android.controller.ActivityController<MainActivity> ac =
+        Robolectric.buildActivity(MainActivity.class);
+    MainActivity a = ac.get();
+    a.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+    ac.setup();
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertFalse(a.diagnostics.enabled());
+    a.diagnostics.enable(true);
+    int index = 0;
+    for (String file : new String[] {"Dusk.klwp", "Sorbet.kwgt", "Orbit.komp", "Night.kwch"}) {
+      a.choose.performClick();
+      android.content.Intent pick = Shadows.shadowOf(a).getNextStartedActivity();
+      assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, pick.getAction());
+      assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION, pick.getFlags());
+      File src = new File("examples", file);
+      byte[] original = java.nio.file.Files.readAllBytes(src.toPath());
+      org.robolectric.shadows.ShadowContentResolver resolver =
+          Shadows.shadowOf(a.getContentResolver());
+      android.net.Uri uri = android.net.Uri.parse("content://test.presets/items/" + (++index));
+      org.robolectric.fakes.RoboCursor cursor = new org.robolectric.fakes.RoboCursor();
+      cursor.setColumnNames(
+          java.util.Collections.singletonList(android.provider.OpenableColumns.DISPLAY_NAME));
+      cursor.setResults(new Object[][] {{file + (index == 1 ? ".zip" : "")}});
+      resolver.setCursor(uri, cursor);
+      resolver.registerInputStream(uri, new FileInputStream("examples/" + file));
+      a.onActivityResult(
+          MainActivity.PICK, Activity.RESULT_OK, new android.content.Intent().setData(uri));
+      a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+      assertEquals(PresetKind.fromName(file), a.scene.kind);
+      assertEquals(index, a.diagnostics.count(Diagnostics.Event.IMPORT));
+      String digest =
+          String.format(
+              java.util.Locale.ROOT,
+              "%064x",
+              new java.math.BigInteger(
+                  1, java.security.MessageDigest.getInstance("SHA-256").digest(original)));
+      assertEquals(digest, a.scene.sourceHash);
+      byte[] before = java.nio.file.Files.readAllBytes(a.scene.assets.get("preset.json").toPath());
+      a.scene.plan.save(0, "test");
+      Scene read = Scene.load(app, a.scene.id);
+      assertEquals(digest, read.sourceHash);
+      assertEquals("test", read.plan.layers.get(0).optString("text_expression"));
+      read.plan.save(0, null);
+      assertArrayEquals(
+          before, java.nio.file.Files.readAllBytes(read.assets.get("preset.json").toPath()));
+      assertArrayEquals(original, java.nio.file.Files.readAllBytes(src.toPath()));
+      assertTrue(a.first());
+      assertFalse(a.art.systemClock);
+      assertTrue(a.apply.isEnabled());
+      assertEquals(a.scene.id, Scene.selected(app));
+      capture(a, "petal-" + a.scene.kind, 1080, 2394);
+      save(Renderer.first(app, a.scene, 360, 800, null).bitmap(360, 800), "sample-" + a.scene.kind);
+    }
+    String selected = Scene.selected(a);
+    android.net.Uri bad = android.net.Uri.parse("content://test.presets/files/secret.klck");
+    Shadows.shadowOf(a.getContentResolver())
+        .registerInputStream(bad, new ByteArrayInputStream(new byte[] {4, 5}));
+    a.onActivityResult(
+        MainActivity.PICK, Activity.RESULT_OK, new android.content.Intent().setData(bad));
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertEquals(selected, Scene.selected(a));
+    assertEquals(1, a.diagnostics.count(Diagnostics.Event.READ_ERROR));
+    assertFalse(app.getSharedPreferences("local_counts", 0).getAll().toString().contains("secret"));
+    org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().dismiss();
+    ac.pause().stop().destroy();
+  }
+
+  @Test
+  public void componentOffsetsArePreserved() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene s =
+        sample(
+            PresetKind.KOMP,
+            "{'internal_type':'ShapeModule','shape_width':300,'paint_color':'#ff334455'},"
+                + "{'internal_type':'ShapeModule','shape_width':60,'position_offset_y':-100,'paint_color':'#ff99aa11'},"
+                + "{'internal_type':'ShapeModule','shape_width':60,'position_offset_y':100,'paint_color':'#ff123412'}");
+    Bitmap b = Renderer.first(app, s, 360, 800, null).bitmap(360, 800);
+    assertEquals(0xff99aa11, b.getPixel(180, 300));
+    assertEquals(0xff334455, b.getPixel(180, 400));
+    assertEquals(0xff123412, b.getPixel(180, 500));
+  }
+
+  static final class FakeSettings implements Appearance.Link {
+    final String[] values = {"null", "0", "1.0"};
+    boolean ignoreWrites;
+    int writes;
+
+    public String read(int i) {
+      return values[i];
+    }
+
+    public void write(int i, String value) {
+      assertTrue(Appearance.valid(i, value));
+      if (!ignoreWrites) values[i] = value;
+      writes++;
+    }
+  }
+
+  @Test
+  public void restoreAppearanceAfterReconnect() throws Exception {
+    android.content.SharedPreferences p =
+        RuntimeEnvironment.getApplication().getSharedPreferences("test", 0);
+    FakeSettings fake = new FakeSettings();
+    Appearance a = new Appearance(p, fake);
+    assertEquals("", a.restore(0));
+    a.apply(0, 1);
+    a.apply(1, 1);
+    a.apply(2, 0);
+    a.apply(2, 2);
+    assertArrayEquals(new String[] {"1", "1", "1.5"}, fake.values);
+    Appearance reconnect = new Appearance(p, fake);
+    for (int i = 0; i < 3; i++) assertTrue(reconnect.restore(i).contains("restored"));
+    assertArrayEquals(new String[] {"null", "0", "1.0"}, fake.values);
+    assertTrue(p.getAll().isEmpty());
+  }
+
+  @Test
+  public void appearanceDoesNotOverwriteExternalChanges() throws Exception {
+    android.content.SharedPreferences p =
+        RuntimeEnvironment.getApplication().getSharedPreferences("test", 0);
+    FakeSettings fake = new FakeSettings();
+    Appearance a = new Appearance(p, fake);
+    a.apply(2, 0);
+    fake.values[2] = "2";
+    assertTrue(a.restore(2).contains("Skipped"));
+    assertTrue(a.apply(2, 1).contains("Skipped"));
+    assertEquals("2", fake.values[2]);
+    fake.ignoreWrites = true;
+    assertThrows(IOException.class, () -> a.apply(0, 1));
+    assertTrue(p.contains("before0"));
+    a.restore(0);
+    assertFalse(p.contains("before0"));
+    fake.values[1] = "unrecognised";
+    assertThrows(IOException.class, () -> a.apply(1, 1));
+    assertEquals(2, fake.writes);
+  }
+
+  @Test
+  public void fixedSettingsOnly() {
+    assertArrayEquals(
+        new String[] {
+          "/system/bin/settings",
+          "--user",
+          "0",
+          "put",
+          "system",
+          "status_bar_show_battery_percent",
+          "1"
+        },
+        PetalSettingsService.command(0, "1"));
+    assertEquals("delete", PetalSettingsService.command(1, "null")[3]);
+    assertEquals("get", PetalSettingsService.command(2, null)[3]);
+    for (String s :
+        new String[] {"", "1 1", "0\n1", "NaN", "11", "10.9", "untrusted", "-1", "$df(H)$"})
+      assertThrows(IllegalArgumentException.class, () -> PetalSettingsService.command(2, s));
+    assertThrows(IllegalArgumentException.class, () -> PetalSettingsService.command(1, "0.5"));
+    assertThrows(IllegalArgumentException.class, () -> PetalSettingsService.command(3, null));
+    assertThrows(IllegalArgumentException.class, () -> PetalSettingsService.command(-1, "1"));
+  }
+
+  @Test
+  public void watchFaceStaysCircularAndMovesWithItsLayout() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    try (InputStream in = new FileInputStream("examples/Night.kwch")) {
+      Scene s = Scene.add(app, in, PresetKind.KWCH);
+      assertNull(s.thumbnail());
+      WidgetFit layout = new WidgetFit(s);
+      layout.save(s, 0, 0, 2);
+      Bitmap top = Renderer.first(app, s, 360, 800, null).bitmap(360, 800);
+      layout.save(s, 0, 2, 2);
+      Bitmap bottom = Renderer.first(app, s, 360, 800, null).bitmap(360, 800);
+      assertEquals(WidgetFit.COLOR[2], top.getPixel(0, 0));
+      assertNotEquals(WidgetFit.COLOR[2], top.getPixel(180, 168));
+      assertEquals(WidgetFit.COLOR[2], top.getPixel(95, 83));
+      assertEquals(WidgetFit.COLOR[2], bottom.getPixel(180, 168));
+      assertNotEquals(WidgetFit.COLOR[2], bottom.getPixel(180, 632));
+    }
+  }
+
+  @Test
+  public void privateCountersAreOptInAndErasable() {
+    Application app = RuntimeEnvironment.getApplication();
+    Diagnostics d = new Diagnostics(app);
+    assertFalse(d.enabled());
+    for (Diagnostics.Event e : Diagnostics.Event.values()) {
+      d.record(e);
+      assertEquals(0, d.count(e));
+    }
+    assertTrue(app.getSharedPreferences("local_counts", 0).getAll().isEmpty());
+    d.enable(true);
+    for (Diagnostics.Event e : Diagnostics.Event.values()) d.record(e);
+    Diagnostics next = new Diagnostics(app);
+    for (Diagnostics.Event e : Diagnostics.Event.values()) assertEquals(1, next.count(e));
+    assertEquals(
+        Diagnostics.Event.values().length + 1,
+        app.getSharedPreferences("local_counts", 0).getAll().size());
+    next.reset();
+    assertTrue(next.enabled());
+    for (Diagnostics.Event e : Diagnostics.Event.values()) assertEquals(0, next.count(e));
+    next.record(Diagnostics.Event.READ_ERROR);
+    next.enable(false);
+    assertTrue(app.getSharedPreferences("local_counts", 0).getAll().isEmpty());
+  }
+
+  @Test
+  public void pruneProtectsHomeLockAndPendingAndSelection() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    Scene[] s = new Scene[6];
+    for (int i = 0; i < s.length; i++) {
+      s[i] = sample(PresetKind.KWGT, timeAndDay);
+      s[i].plan.save(0, "private-" + i);
+      new WidgetFit(s[i]).save(s[i], 1, 1, 0);
+    }
+    android.content.SharedPreferences prefs = Scene.state(app);
+    prefs
+        .edit()
+        .putString("selected", s[0].id)
+        .putString("homeId", "auto_" + s[1].id)
+        .putString("lockId", "firstBand_" + s[2].id)
+        .putString("active", "first_" + s[3].id)
+        .putString("pending", "shade_" + s[4].id)
+        .apply();
+    assertEquals(1, Scene.prune(app, null));
+    for (int i = 0; i < 5; i++) {
+      assertEquals(s[i].id, Scene.load(app, s[i].id).id);
+      assertTrue(prefs.contains("formula_" + s[i].id));
+      assertTrue(prefs.contains("fit_" + s[i].id));
+    }
+    assertFalse(prefs.contains("formula_" + s[5].id));
+    assertFalse(prefs.contains("fit_" + s[5].id));
+    assertFalse(new File(Scene.home(app), s[5].id).exists());
+    assertEquals(0, Scene.prune(app, null));
+  }
+
+  @Test
+  public void signedApkContainsAllLegalDocuments() throws Exception {
+    try (java.util.zip.ZipFile z = new java.util.zip.ZipFile("out/Petal.apk")) {
+      assertEquals(8, HelpCenter.Doc.values().length);
+      for (HelpCenter.Doc d : HelpCenter.Doc.values()) {
+        java.util.zip.ZipEntry entry = z.getEntry("assets/" + d.path);
+        assertNotNull(d.title, entry);
+        String actual = HelpCenter.read(z.getInputStream(entry));
+        assertEquals(HelpCenter.read(new FileInputStream("app/src/main/assets/" + d.path)), actual);
+        assertTrue(d.title, actual.length() > 800);
+        if (d == HelpCenter.Doc.PRIVACY || d == HelpCenter.Doc.TERMS)
+          assertTrue(actual.contains(HelpCenter.ISSUES));
+        if (d == HelpCenter.Doc.PETAL) assertTrue(actual.contains("written permission"));
+      }
+    }
+  }
+
+  @Test
+  public void firstRunAndOfflinePrivacyAndPublicSupport() throws Exception {
+    Application app = RuntimeEnvironment.getApplication();
+    // A manifest-free Robolectric test does not mount app assets automatically.
+    android.content.res.AssetManager assets = app.getAssets();
+    int cookie =
+        (Integer)
+            assets
+                .getClass()
+                .getMethod("addAssetPath", String.class)
+                .invoke(assets, new File("out/Petal.apk").getAbsolutePath());
+    assertNotEquals(0, cookie);
+    org.robolectric.android.controller.ActivityController<MainActivity> ac =
+        Robolectric.buildActivity(MainActivity.class);
+    MainActivity a = ac.get();
+    a.setTheme(android.R.style.Theme_Material_Light_NoActionBar);
+    ac.setup();
+    a.worker.submit(() -> {}).get(20, java.util.concurrent.TimeUnit.SECONDS);
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertNotNull(a.scene);
+    assertTrue(a.center.dialog.isShowing());
+    assertEquals(HelpCenter.INTRO, a.center.screen);
+    assertFalse(a.diagnostics.enabled());
+    capturePanel(a.center.page, "welcome24");
+    a.center.back.performClick();
+    a.help.performClick();
+    HelpCenter h = a.center;
+    assertEquals(HelpCenter.HOME, h.screen);
+    capturePanel(h.page, "help24");
+    h.navigate(HelpCenter.DATA);
+    assertFalse(h.toggle.isChecked());
+    h.toggle.performClick();
+    assertTrue(a.diagnostics.enabled());
+    assertEquals(0, a.diagnostics.count(Diagnostics.Event.START));
+    capturePanel(h.page, "data24");
+    h.toggle.performClick();
+    h.back();
+    h.navigate(HelpCenter.LEGAL);
+    capturePanel(h.page, "legal24");
+    for (HelpCenter.Doc doc : HelpCenter.Doc.values()) {
+      h.open(doc);
+      assertTrue(doc.title, h.page.getChildCount() > 2);
+      if (doc == HelpCenter.Doc.PRIVACY) capturePanel(h.page, "privacy24");
+      h.back();
+    }
+    h.back();
+    h.support();
+    h.confirm.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+    h.support();
+    h.confirm.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+    android.content.Intent support = Shadows.shadowOf(a).getNextStartedActivity();
+    assertEquals(android.content.Intent.ACTION_VIEW, support.getAction());
+    assertEquals(HelpCenter.ISSUES, support.getDataString());
+    assertNull(support.getExtras());
+    h.dialog.dismiss();
+    ac.pause().stop().destroy();
+    assertTrue(Scene.state(app).getBoolean("introduced", false));
   }
 }

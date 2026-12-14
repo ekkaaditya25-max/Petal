@@ -24,7 +24,7 @@ final class Workbench {
   Workbench(MainActivity activity) {
     a = activity;
     scene = a.scene;
-    plan = scene.plan;
+    plan = scene == null ? null : scene.plan;
     list = new LinearLayout(a);
     list.setOrientation(LinearLayout.VERTICAL);
     list.setPadding(a.dp(22), a.dp(4), a.dp(22), a.dp(10));
@@ -79,6 +79,40 @@ final class Workbench {
             .setNegativeButton("Close", null)
             .create();
     dialog.show();
+  }
+
+  void layout() {
+    WidgetFit fit = new WidgetFit(scene);
+    words(
+        "This "
+            + scene.kind.name()
+            + " design sits on your wallpaper. Android still controls its own clock and shortcuts.",
+        14,
+        false,
+        10);
+    words("Position", 13, true, 16);
+    Spinner pos = menu(Arrays.asList("Upper", "Centre", "Lower"), fit.placement);
+    words("Width", 13, true, 10);
+    Spinner width = menu(Arrays.asList("52%", "68%", "84%", "94%"), fit.size);
+    words("Background", 13, true, 10);
+    Spinner bg = menu(Arrays.asList(WidgetFit.COLORS), fit.backdrop);
+    words(
+        "Tall designs shrink to fit. Changes also update this preset if it is already live.",
+        13,
+        false,
+        8);
+    tool("Save layout", true)
+        .setOnClickListener(
+            v -> {
+              fit.save(
+                  scene,
+                  width.getSelectedItemPosition(),
+                  pos.getSelectedItemPosition(),
+                  bg.getSelectedItemPosition());
+              dialog.dismiss();
+              a.open(null, scene.id, false);
+            });
+    show("Wallpaper layout");
   }
 
   void session() {
