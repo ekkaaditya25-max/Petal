@@ -14,3 +14,14 @@ Android SDK Platform 36 and Build Tools 36.0.0. Released APK SHA-256 is aa2b3b17
 The build used JDK 21 and the included build.sh with Android SDK 36. The CLI pipeline produced out/Petal.apk and continued through verification and the tests/run.sh stage. The first-lock checks include a simulated initial SurfaceHolder canvas post before the wallpaper destination is known. The screenshot is a simulated wallpaper frame without the phone's system UI.
 
 A physical installation, actual flash operation, system camera, biometric flow, Nothing OS rendering, customisation panel, and first-wake timing have not been verified. See the [device checklist](docs/build.md) for hardware checks.
+
+## Public download verification
+
+The [Petal 2.2 release](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.2.0) uses [tagged source 91e3966](https://github.com/ekkaaditya25-max/Petal/tree/91e39665655f9584f5cfad66cb6efd805676ab7d). The [upload job](https://github.com/ekkaaditya25-max/Petal/actions/runs/49204642616) checked the APK and PDF before attaching the files to a draft. The maintainer can inspect the job in the run history.
+
+On 14 December 2026, all six release files downloaded successfully without a GitHub login. The APK passed signature verification and matched the SHA-256 above. Each of the 12 files inside the shareable ZIP matched its counterpart in the tagged source.
+
+| Download | SHA-256 |
+|---|---|
+| [Shareable ZIP](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Share.zip) | `f31848d3243c5a76d67878a97852249ceec018febac0fdc226d05c782481918f` |
+| [Illustrated PDF](https://github.com/ekkaaditya25-max/Petal/releases/download/v2.2.0/Petal-2.2-Blueprint.pdf) | `af90ff44a5b34be4db6866220db294dfa567c0ae85d8040a42e89b8154e4c58c` |
