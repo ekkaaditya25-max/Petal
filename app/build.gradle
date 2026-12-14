@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'app.petal.wall'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.petal.wall'
+        minSdk 28
+        targetSdk 36
+        versionCode 4
+        versionName '2.2'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    androidResources { noCompress += ['klck'] }
+}

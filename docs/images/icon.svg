@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72" role="img">
+  <title>Petal launcher icon</title>
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="#432450"/>
+  <path fill="#FBBFCD" d="M53,53C16,55 15,29 31,27C49,24 53,43 53,53Z"/>
+  <path fill="#FBD7AC" d="M55,53C53,16 79,15 81,31C84,49 65,53 55,53Z"/>
+  <path fill="#D5B0F9" d="M55,55C92,53 93,79 77,81C59,84 55,65 55,55Z"/>
+  <path fill="#F8F2E9" d="M53,55C55,92 29,93 27,77C24,59 43,55 53,55Z"/>
+</svg>

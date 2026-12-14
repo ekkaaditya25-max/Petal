@@ -1,0 +1,47 @@
+# Android, Gradle and local builds
+/out/
+.gradle/
+**/build/
+local.properties
+gradle.properties
+tests/deps/
+tests/target/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing and local credentials
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pass
+*.key
+*.pem
+.env
+.env.*
+key.properties
+keystore.properties
+signing.properties
+google-services.json
+.petal/
+
+# Local workspaces and captures
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
+*.mp4
+*.webm
+*.mov
+*.klck
+!app/src/main/assets/rose.klck
+
+# The reviewed public installer only. Local build outputs stay ignored.
+!downloads/Petal-2.2.apk
