@@ -1,0 +1,89 @@
+name: Publish the signed Petal 2.4 preview
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/petal-2.4-preview.yml']
+
+permissions: {}
+
+jobs:
+  preview:
+    if: github.repository == 'ekkaaditya25-max/Petal' && github.ref == 'refs/heads/main' && github.event.before == 'd0f8270e28f9ed5586faae84ce0696e14c701a62'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    env:
+      SOURCE: d0f8270e28f9ed5586faae84ce0696e14c701a62
+      TAG: v2.4.0-preview.1
+      GH_REPO: ekkaaditya25-max/Petal
+      APK_SHA: 40f0b64974da82148e332e9ebcd295c8a9b146c408c1f504dfe06b9edb97f8de
+    steps:
+      - name: Verify the pinned public source and assemble downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q source
+          git -C source fetch --quiet --depth 1 https://github.com/ekkaaditya25-max/Petal.git "$SOURCE"
+          git -C source checkout -q --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C source rev-parse HEAD^{tree})" = 0ecf285c9547e979a61c77d5b4ebb58a1ee76847
+          cd source
+          echo "$APK_SHA  downloads/Petal-2.4.apk" | sha256sum --check
+          (cd downloads && sha256sum --check Petal-2.4.apk.sha256)
+          for f in app/src/main/assets/legal/*.txt app/src/main/assets/licenses/*.txt app/src/main/assets/rose.klck; do
+            unzip -p downloads/Petal-2.4.apk "${f#app/src/main/}" | cmp - "$f"
+          done
+          git archive --format=zip --prefix=Petal-2.4/ -o ../Petal-2.4-Source.zip HEAD -- . ':(exclude)downloads/**'
+          git archive --format=tar --prefix=Petal-2.4/ HEAD -- . ':(exclude)downloads/**' | tar -xf - -C ..
+          cp downloads/Petal-2.4.apk* ../Petal-2.4/
+          cp downloads/Petal-2.4.apk* ..
+          cp docs/privacy.html ../Petal-2.4-Privacy-and-Licences.html
+          cp LICENSE ../Petal-2.4-Licence.txt
+          cp PRIVACY.md ../Petal-2.4-Privacy.md
+          cp TERMS.md ../Petal-2.4-Terms.md
+          cd ..
+          zip -qr Petal-2.4-Pack.zip Petal-2.4
+          unzip -tq Petal-2.4-Source.zip
+          unzip -tq Petal-2.4-Pack.zip
+          unzip -p Petal-2.4-Pack.zip Petal-2.4/Petal-2.4.apk | cmp - Petal-2.4.apk
+          sha256sum Petal-2.4.apk Petal-2.4-*.zip Petal-2.4-*.html Petal-2.4-*.md Petal-2.4-*.txt > SHA256SUMS
+          cat SHA256SUMS
+          cat > notes.md <<'NOTES'
+          **Android 9+ · app.petal.wall · version code 6**
+
+          Download **Petal-2.4.apk** to install, or **Petal-2.4-Pack.zip** for the installer, source, example themes, optional ADB helper and notices. The signing certificate matches 2.2.
+
+          - Import open KLCK, KLWP, KWGT, KOMP and KWCH designs as phone wallpapers. The original file stays unchanged. Rendering support varies by theme.
+          - Use the setup guide, offline privacy and licence reader, and controls for unused imports. Optional local counters start off.
+          - Optional Shizuku and ADB controls can change phone-wide appearance settings. Restore changes before uninstalling. Android handles unlocking.
+
+          35 Android simulation tests and six ADB helper tests passed. Physical phone and Nothing OS behavior remain unverified. [Stable 2.2](https://github.com/ekkaaditya25-max/Petal/releases/tag/v2.2.0) remains available.
+
+          [Hinglish setup](https://github.com/ekkaaditya25-max/Petal/blob/d0f8270e28f9ed5586faae84ce0696e14c701a62/docs/hinglish.md) · [Compatibility](https://github.com/ekkaaditya25-max/Petal/blob/d0f8270e28f9ed5586faae84ce0696e14c701a62/docs/kustom-compatibility.md) · [Privacy](https://github.com/ekkaaditya25-max/Petal/blob/d0f8270e28f9ed5586faae84ce0696e14c701a62/PRIVACY.md) · [Licence](https://github.com/ekkaaditya25-max/Petal/blob/d0f8270e28f9ed5586faae84ce0696e14c701a62/LICENSE)
+
+          Free to use and share unchanged with notices. Written permission is required before modifying Petal itself.
+
+          APK SHA-256
+          `40f0b64974da82148e332e9ebcd295c8a9b146c408c1f504dfe06b9edb97f8de`
+          NOTES
+      - name: Create a new prerelease and verify public downloads
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --repo "$GH_REPO" --target "$SOURCE" --prerelease --latest=false \
+            --title 'Petal 2.4 Preview · Kustom wallpapers and offline privacy controls' --notes-file notes.md \
+            Petal-2.4.apk Petal-2.4.apk.sha256 Petal-2.4-Source.zip Petal-2.4-Pack.zip \
+            Petal-2.4-Privacy-and-Licences.html Petal-2.4-Licence.txt Petal-2.4-Privacy.md Petal-2.4-Terms.md SHA256SUMS
+          mkdir public
+          cd public
+          for asset in ../Petal-2.4.* ../Petal-2.4-*.* ../SHA256SUMS; do
+            name="$(basename "$asset")"
+            curl -fsSL --retry 4 --retry-all-errors --max-time 45 "https://github.com/$GH_REPO/releases/download/$TAG/$name" -o "$name"
+            cmp "$name" "$asset"
+          done
+          sha256sum -c SHA256SUMS
+          sha256sum -c Petal-2.4.apk.sha256
